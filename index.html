@@ -201,7 +201,7 @@ function asegurarTokens(){ let c=false; (DB.sorteos||[]).forEach(s=>(s.personas|
 function tipoDe(p){ return (p.edad && +p.edad < 16) ? 'ninos' : tipoPorNombre(p.nombre); }
 const respondidoEsteAnio = p => !!(p.respondido && +String(p.respondido).slice(0,4) === new Date().getFullYear());
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.5';
+const VERSION_GOOGLE = '3.6';
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -230,8 +230,22 @@ let pendiente = false, subirT = null;
 function soloAscii(t){ return t.replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4,'0')); }
 /* Arregla textos que ya se estropearon (emojis convertidos en �) */
 const sinEmoji = t => String(t||'').replace(/[\uFFFD\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,'').replace(/\s+/g,' ').trim();
+/* Cada sorteo es independiente: sin ids repetidos ni datos compartidos */
+function separarSorteos(){
+  let cambio=false; const vistos=new Set(), tokens=new Set();
+  for(const s of DB.sorteos||[]){
+    if(!s.id || vistos.has(s.id)){ s.id=uid(); cambio=true; }
+    vistos.add(s.id);
+    for(const p of s.personas||[]){ if(p.token && tokens.has(p.token)){ p.token=randHex(12); cambio=true; } if(p.token) tokens.add(p.token); }
+  }
+  // Por si dos sorteos comparten el mismo objeto en memoria: copia propia de cada uno
+  if(new Set((DB.sorteos||[]).map(s=>s.evento)).size < (DB.sorteos||[]).length) cambio=true;
+  DB.sorteos = (DB.sorteos||[]).map(s=>JSON.parse(JSON.stringify(s)));
+  if(DB.cuestionarios){ (DB.sorteos||[]).forEach(s=>{ if(!s.cuestionarios) s.cuestionarios=JSON.parse(JSON.stringify(DB.cuestionarios)); }); delete DB.cuestionarios; cambio=true; }
+  return cambio;
+}
 function repararTextos(){
-  let cambio=false;
+  let cambio=separarSorteos();
   for(const s of DB.sorteos||[]){ const ev=s.evento; if(!ev) continue;
     if(/\uFFFD/.test(ev.mensaje||'')){ ev.mensaje = sinEmoji(ev.mensaje)===sinEmoji(DEFAULT_MSG) ? DEFAULT_MSG : ev.mensaje.replace(/\uFFFD+/g,''); cambio=true; }
     if(/\uFFFD/.test(ev.asunto||'')){ ev.asunto = '🎁 Tu amigo invisible · {sorteo}'; cambio=true; }
@@ -543,7 +557,8 @@ function tPersonas(s){
     </div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:18px">📋 Cuestionario de gustos</b><span class="badge ok">${s.personas.filter(respondidoEsteAnio).length} de ${s.personas.length} rellenado</span></div>
-      <p class="note">Cada persona recibe un enlace y rellena sus gustos en el navegador, sin instalar nada. Sus respuestas le llegarán a quien le regale. Las mujeres reciben el cuestionario completo, los hombres el rápido y los menores de 16 el de niños (pon su edad en el ✏️). Desde el ✏️ también puedes copiar su enlace para WhatsApp. Los recordatorios automáticos están en ⚙️ Opciones.</p>
+      <p class="note">Cada persona recibe un enlace y rellena sus gustos en el navegador, sin instalar nada. Sus respuestas le llegarán a quien le regale. Las mujeres reciben el cuestionario completo, los hombres el rápido y los niños el de niños. Desde el ✏️ también puedes copiar su enlace para WhatsApp. Los recordatorios automáticos están en ⚙️ Opciones.</p>
+      <button class="btn block" style="margin-bottom:8px" onclick="elegirCuestionarios()">🧒 Elegir quién es niño (y qué cuestionario recibe cada uno)</button>
       <button class="btn gold block" onclick="enviarCuestionarios()">📨 Enviar a quien no lo ha rellenado</button>
     </div>
     <div class="card">
@@ -658,7 +673,7 @@ function editarPersona(id){
     ${p.respuestas&&p.respuestas.lista&&p.respuestas.lista.length?`<details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 Ver sus respuestas</summary><div class="preview" style="margin-top:8px;font-size:14px">${p.respuestas.lista.map(r=>`<div style="margin-bottom:6px"><span style="color:var(--ink2);font-size:12px">${esc(r.q)}</span><br><b>${esc(r.a)}</b></div>`).join('')}</div></details>`:''}
     <div class="row2" style="margin-top:14px"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn gold" id="eOk">Guardar</button></div>
     <button class="btn block" style="margin-top:10px;color:var(--danger)" id="eDel">🗑️ Quitar del sorteo</button>`);
-  $('#eOk').onclick=()=>{ const n=$('#eN').value.trim(), e=$('#eE').value.trim(); if(!n) return toast('Escribe un nombre'); if(!emailValido(e)) return toast('Ese correo no parece válido'); p.nombre=n; p.email=e; const ni=$('#eI').value.trim(); if(ni!==(p.ideas||'')){ p.ideas=ni; p.ideasAt=new Date().toISOString(); } p.edad=+$('#eA').value||undefined; p.cuestionario=$('#eC').value;
+  $('#eOk').onclick=()=>{ const n=$('#eN').value.trim(), e=$('#eE').value.trim(); if(!n) return toast('Escribe un nombre'); if(!emailValido(e)) return toast('Ese correo no parece válido'); p.nombre=n; p.email=e; const ni=$('#eI').value.trim(); if(ni!==(p.ideas||'')){ p.ideas=ni; p.ideasAt=new Date().toISOString(); } p.edad=+$('#eA').value||undefined; ponerTipo(p, $('#eC').value);
     if($('#eV')){ const v=$('#eV').value, h=registroActualApp(s); if(v!==asisteDe(p,s)) p.asistencia = v ? {anio:h.anio, resp:v, f:new Date().toISOString()} : {anio:h.anio, resp:'', f:new Date().toISOString()}; }
     save(); closeModal(); render(); };
   $('#eA').oninput=()=>{ const ed=+$('#eA').value; if(ed && ed<16) $('#eC').value='ninos'; else if($('#eC').value==='ninos') $('#eC').value=tipoPorNombre($('#eN').value); };
@@ -742,8 +757,8 @@ function asignarTipos(lista){
   return new Promise(res=>{
     const sin=lista.filter(p=>!p.cuestionario);
     const fila=p=>`<div class="person"><div class="pinfo"><div class="pname">${esc(p.nombre)}</div></div>
-      <button class="btn small" data-id="${p.id}" data-t="completo">👩 Mujer</button><button class="btn small" data-id="${p.id}" data-t="sencillo">👨 Hombre</button></div>`;
-    modal(`<h3 style="margin:0 0 6px;font-size:20px">¿Qué cuestionario recibe cada uno?</h3><p class="note">Mujer: cuestionario completo. Hombre: cuestionario rápido.</p>${sin.map(fila).join('')}
+      <button class="btn small" data-id="${p.id}" data-t="completo">👩 Mujer</button><button class="btn small" data-id="${p.id}" data-t="sencillo">👨 Hombre</button><button class="btn small" data-id="${p.id}" data-t="ninos">🧒 Niño</button></div>`;
+    modal(`<h3 style="margin:0 0 6px;font-size:20px">¿Qué cuestionario recibe cada uno?</h3><p class="note">Mujer: cuestionario completo. Hombre: cuestionario rápido. Niño: cuestionario de niños.</p>${sin.map(fila).join('')}
       <div class="row2" style="margin-top:14px"><button class="btn" id="tNo">Cancelar</button><button class="btn gold" id="tOk">Continuar</button></div>`);
     document.querySelectorAll('#modalBox [data-t]').forEach(b=>b.onclick=()=>{
       const p=lista.find(x=>x.id===b.dataset.id); p.cuestionario=b.dataset.t;
@@ -752,6 +767,29 @@ function asignarTipos(lista){
     $('#tNo').onclick=()=>{ closeModal(); save(); res(false); };
     $('#tOk').onclick=()=>{ if(lista.some(p=>!p.cuestionario)) return toast('Falta elegir a alguien'); closeModal(); save(); res(true); };
   });
+}
+/* Elegir de un vistazo quién es niño y qué cuestionario recibe cada persona */
+function ponerTipo(p, t){
+  p.cuestionario=t;
+  if(t!=='ninos' && p.edad && +p.edad<16) delete p.edad;   // ya no cuenta como niño
+}
+function elegirCuestionarios(){
+  const s=S(VIEW.id); if(!s) return;
+  const lista=s.personas.filter(p=>p.activo!==false);
+  if(!lista.length) return toast('Añade primero a las personas');
+  const T=[['completo','👩 Mujer'],['sencillo','👨 Hombre'],['ninos','🧒 Niño']];
+  const fila=p=>`<div class="person" style="flex-wrap:wrap;gap:6px"><div class="pinfo" style="min-width:110px"><div class="pname">${esc(p.nombre)}</div>${respondidoEsteAnio(p)?'<div class="pmail" style="color:var(--green)">✅ ya rellenado</div>':''}</div>
+    <div style="display:flex;gap:4px">${T.map(([k,l])=>`<button class="btn small ${p.cuestionario===k?'gold':''}" style="padding:8px 9px" data-id="${p.id}" data-t="${k}">${l}</button>`).join('')}</div></div>`;
+  const pinta=()=>{ const n=lista.filter(p=>p.cuestionario==='ninos').length;
+    modal(`<h3 style="margin:0 0 6px;font-size:20px">🧒 ¿Quién es niño?</h3>
+      <p class="note">Toca el botón de cada persona. Los niños reciben el cuestionario de niños (más corto y con dibujos); las mujeres el completo y los hombres el rápido. Ahora hay <b>${n}</b> ${n===1?'niño':'niños'}.</p>
+      <div style="max-height:55vh;overflow:auto">${lista.map(fila).join('')}</div>
+      <p class="note">Si alguien ya lo rellenó con otro cuestionario, mándaselo otra vez desde su ✏️ → «✉️ Enviárselo».</p>
+      <button class="btn gold block" style="margin-top:10px" id="tcOk">Hecho</button>`);
+    document.querySelectorAll('#modalBox [data-t]').forEach(b=>b.onclick=()=>{ const p=lista.find(x=>x.id===b.dataset.id); ponerTipo(p,b.dataset.t); const y=$('#modalBox div[style*="max-height"]').scrollTop; pinta(); $('#modalBox div[style*="max-height"]').scrollTop=y; });
+    $('#tcOk').onclick=()=>{ closeModal(); save(); render(); toast('Cuestionarios guardados ✓'); };
+  };
+  pinta();
 }
 function enlaceCuestionario(p){ return new URL('cuestionario.html', location.href).href.split('?')[0].split('#')[0] + '?t=' + p.token + '&u=' + encodeURIComponent(CONF.url.trim()); }
 async function copiarEnlace(p){
@@ -892,6 +930,11 @@ function tOpciones(s){
       ${ult && o.preguntas!==false ? `<p class="note">El sorteo de ${ult.anio} ya está hecho. Para que puedan preguntar ya, envía a todos el enlace:</p>
         <button class="btn gold block" id="oPregEnv">📨 Enviar el enlace de preguntas a todos</button>
         ${ult.preguntasEnviadas?`<p class="note">✅ Enviado el ${esc(fechaCorta(ult.preguntasEnviadas))}</p>`:''}`:''}
+    </div>
+    <div class="card">
+      <b style="font-size:18px">✏️ Preguntas del cuestionario</b>
+      <p class="note" style="margin-top:4px">Cambia, añade o quita preguntas de los cuestionarios de mujer, hombre y niños. Solo afecta a este sorteo.${s.cuestionarios?' <b>Tiene preguntas propias.</b>':' Ahora usa las preguntas originales.'}</p>
+      <button class="btn gold block" onclick="abrirEditor('${s.id}')">✏️ Editar preguntas</button>
     </div>
     <div class="card">
       <b style="font-size:18px">🔔 Recordatorios del cuestionario</b>
@@ -1106,18 +1149,19 @@ async function conexionDesdeEnlace(){
 /* ---------- ✏️ Editar preguntas de los cuestionarios ---------- */
 let EDIT = null;
 const TIPOS_Q = {multi:'Varias opciones', uno:'Una opción', texto:'Texto corto', largo:'Texto largo', enlace:'Enlace', ideas:'Ideas de regalo (cuadro de la app)'};
-async function abrirEditor(){
+async function abrirEditor(sid){
   if(!conectado()) return toast('Primero conecta el Gmail del sorteo');
+  const s=S(sid); if(!s) return;
   toast('Cargando preguntas…');
-  try{ const r=await llamar('plantillas'); EDIT={tipo:'completo', datos:JSON.parse(JSON.stringify(DB.cuestionarios||r.efectivos)), defecto:r.defecto}; go({v:'preguntas'}); }
+  try{ const r=await llamar('plantillas'); EDIT={sid, tipo:'completo', datos:JSON.parse(JSON.stringify(s.cuestionarios||r.defecto)), defecto:r.defecto}; go({v:'preguntas', id:sid}); }
   catch(e){ toast('No se pudieron cargar: '+String(e.message).slice(0,80)); }
 }
 function vPreguntas(){
-  if(!EDIT) return go({v:'ajustes'});
+  if(!EDIT || !S(EDIT.sid)) return go(VIEW.id&&S(VIEW.id)?{v:'sorteo',id:VIEW.id,tab:'opciones'}:{v:'home'}, false);
   const C=EDIT.datos[EDIT.tipo];
-  app.innerHTML = `<div class="top"><button class="iconbtn" aria-label="Volver" onclick="history.back()">‹</button><h2>Preguntas</h2></div>
+  app.innerHTML = `<div class="top"><button class="iconbtn" aria-label="Volver" onclick="history.back()">‹</button><h2>Preguntas · ${esc(S(EDIT.sid).nombre)}</h2></div>
     <div class="tabs">${[['completo','👩 Mujer'],['sencillo','👨 Hombre'],['ninos','🧒 Niños']].map(([k,l])=>`<button class="${EDIT.tipo===k?'on':''}" data-tipo="${k}">${l}</button>`).join('')}</div>
-    <p class="note" style="color:#c9d3e6">Los cambios se ven en los cuestionarios en cuanto pulses Guardar. Las respuestas que ya hay se conservan.</p>
+    <p class="note" style="color:#c9d3e6">Solo para el sorteo «${esc(S(EDIT.sid).nombre)}»: los demás sorteos tienen sus propias preguntas. Los cambios se ven en los cuestionarios en cuanto pulses Guardar. Las respuestas que ya hay se conservan.</p>
     ${C.secciones.map((sec,si)=>`<div class="card">
       <div class="row2" style="align-items:center"><input value="${esc(sec.t)}" data-sec="${si}" style="font-weight:800"><button class="mini" data-delsec="${si}" aria-label="Borrar apartado" style="flex:none">🗑️</button></div>
       ${(sec.p||[]).map((q,qi)=>`<div style="border-top:1px dashed #e3dccb;margin-top:10px;padding-top:10px">
@@ -1139,8 +1183,8 @@ function vPreguntas(){
   document.querySelectorAll('[data-delsec]').forEach(b=>b.onclick=async()=>{ if(await confirmar('¿Borrar este apartado?','Se quitarán sus preguntas del cuestionario.','Borrar',true)){ C.secciones.splice(+b.dataset.delsec,1); vPreguntas(); } });
   document.querySelectorAll('[data-addq]').forEach(b=>b.onclick=()=>{ C.secciones[+b.dataset.addq].p.push({id:'q'+uid(), q:'Nueva pregunta', tipo:'texto', ph:''}); vPreguntas(); });
   $('#addSec').onclick=()=>{ C.secciones.push({t:'✨ Nuevo apartado', p:[{id:'q'+uid(), q:'Nueva pregunta', tipo:'texto', ph:''}]}); vPreguntas(); };
-  $('#edSave').onclick=()=>{ DB.cuestionarios=JSON.parse(JSON.stringify(EDIT.datos)); save(); toast('Preguntas guardadas ✓'); };
-  $('#edReset').onclick=async()=>{ if(!await confirmar('¿Volver a las preguntas originales?','Se perderán los cambios que hayas hecho en los tres cuestionarios.','Volver',true)) return; EDIT.datos=JSON.parse(JSON.stringify(EDIT.defecto)); delete DB.cuestionarios; save(); vPreguntas(); toast('Preguntas originales ✓'); };
+  $('#edSave').onclick=()=>{ S(EDIT.sid).cuestionarios=JSON.parse(JSON.stringify(EDIT.datos)); save(); toast('Preguntas guardadas ✓'); };
+  $('#edReset').onclick=async()=>{ if(!await confirmar('¿Volver a las preguntas originales?','Se perderán los cambios que hayas hecho en los tres cuestionarios de este sorteo.','Volver',true)) return; EDIT.datos=JSON.parse(JSON.stringify(EDIT.defecto)); delete S(EDIT.sid).cuestionarios; save(); vPreguntas(); toast('Preguntas originales ✓'); };
 }
 
 /* ---------- 🤖 Tareas automáticas y Enviados ---------- */
@@ -1207,11 +1251,6 @@ function vAjustes(){
       <button class="btn block" onclick="limpiarYa()">🧹 Borrar ya todos los enviados</button>
     </div>
     <div class="card">
-      <b style="font-size:18px">✏️ Preguntas de los cuestionarios</b>
-      <p class="note">Cambia, añade o quita preguntas y opciones de los cuestionarios de mujer, hombre y niños.</p>
-      <button class="btn gold block" onclick="abrirEditor()">✏️ Editar preguntas</button>
-    </div>
-    <div class="card">
       <b style="font-size:18px">📱 Conectar otro móvil</b>
       <p class="note">Muestra un código QR para conectar otro móvil sin copiar la dirección ni la clave.</p>
       <button class="btn gold block" onclick="mostrarQR()">📱 Mostrar código QR</button>
@@ -1235,7 +1274,7 @@ async function conectar(){
   catch(e){ CONF=antes; out.textContent='❌ '+String(e.message).slice(0,200); }
 }
 async function copiarCodigo(b){
-  try{ const t=await (await fetch('Codigo-Google.gs',{cache:'no-store'})).text(); await navigator.clipboard.writeText(t); b.textContent='✓ Copiado'; }
+  try{ let t=await (await fetch('Codigo-Google.gs',{cache:'no-store'})).text(); t=t.replace("const CLAVE = 'cambia-esta-clave';", 'const CLAVE = '+JSON.stringify(CONF.clave||'FamiliaDapica').replace(/^"|"$/g,"'")+';'); await navigator.clipboard.writeText(t); b.textContent='✓ Copiado'; }
   catch(e){ b.textContent='No se pudo copiar'; toast('Ábrelo desde la página publicada (GitHub) para poder copiarlo'); }
 }
 async function probarCorreo(){
