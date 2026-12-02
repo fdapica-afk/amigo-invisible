@@ -201,7 +201,7 @@ function asegurarTokens(){ let c=false; (DB.sorteos||[]).forEach(s=>(s.personas|
 function tipoDe(p){ return (p.edad && +p.edad < 16) ? 'ninos' : tipoPorNombre(p.nombre); }
 const respondidoEsteAnio = p => !!(p.respondido && +String(p.respondido).slice(0,4) === new Date().getFullYear());
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.4';
+const VERSION_GOOGLE = '3.5';
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -422,11 +422,16 @@ function pedirTexto(titulo, valor=''){
 }
 
 /* Navegación (con botón atrás del móvil) */
-let VIEW = {v:'home'};
+let VIEW = (()=>{ // al recargar (deslizar hacia abajo) sigues en la misma pantalla
+  let v=history.state; if(!v||!v.v){ try{ v=JSON.parse(sessionStorage.getItem('vista')||'null'); }catch(e){} }
+  if(!v||!v.v) return {v:'home'};
+  if(v.v==='run') return {v:'sorteo', id:v.id, tab:'reglas'};
+  return v; })();
+function recordarVista(){ try{ sessionStorage.setItem('vista', JSON.stringify(VIEW)); }catch(e){} }
 function go(v, push=true){ VIEW=v; if(push) history.pushState(v,''); render(); window.scrollTo(0,0); }
-window.addEventListener('popstate', e=>{ if(busy){ history.pushState(VIEW,''); return; } closeModal(); VIEW = e.state || {v:'home'}; render(); });
+window.addEventListener('popstate', e=>{ if(busy && !enNube){ history.pushState(VIEW,''); return; } closeModal(); VIEW = e.state || {v:'home'}; render(); });
 history.replaceState(VIEW,'');
-let busy = false;
+let busy = false, enNube = false;
 
 /* =========================================================
    VISTAS
@@ -442,6 +447,7 @@ function temaActual(){ const s = (VIEW.v==='sorteo'||VIEW.v==='run') ? S(VIEW.id
 function aplicarTema(t){ t=t||temaActual(); for(const el of [document.documentElement, document.body]){ el.classList.remove('navidad','reyes','cumple','invierno'); el.classList.add(t); }
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', TEMA_APP[t].color); }
 function render(){
+  recordarVista();
   $('.fab')?.remove();
   aplicarTema();
   setTimeout(pintarNube,0);
@@ -723,7 +729,7 @@ function tReglas(s){
       ${hist.length? hist.map(h=>{ const n=Object.keys(dec(h.enc,s.salt)).length; const env=Object.values(h.enviados||{}).filter(x=>x===true).length; const lei=Object.keys(h.leidos||{}).length;
         if(h.estado==='programado') return `<div class="hist"><div class="y">${h.anio}</div><div class="pinfo"><div class="pname">⏰ Programado</div><div class="pmail" style="white-space:normal">Se enviará el ${esc(fechaCorta(h.programado))} a ${n} personas</div></div>
           <button class="mini" aria-label="Cancelar" title="Cancelar" onclick="borrarAnio('${h.anio}')">✖️</button></div>`;
-        return `<div class="hist"><div class="y">${h.anio}</div><div class="pinfo"><div class="pname">${n} participantes</div><div class="pmail">${env} de ${n} correos enviados</div><div class="pmail">👀 ${lei} de ${n} lo han abierto</div></div>
+        return `<div class="hist"><div class="y">${h.anio}</div><div class="pinfo"><div class="pname">${n} participantes</div><div class="pmail">${env} de ${n} correos enviados${h.estado==='enviando'&&env<n?' · 📨 Google los está enviando':''}</div><div class="pmail">👀 ${lei} de ${n} lo han abierto</div></div>
           <button class="mini" aria-label="Reenviar" title="Reenviar" onclick="reenviar('${h.anio}')">✉️</button><button class="mini" aria-label="Borrar" title="Borrar" onclick="borrarAnio('${h.anio}')">🗑️</button></div>`; }).join('')+`<button class="btn block" style="margin-top:10px" onclick="verResumen('${s.id}')">📊 Ver resumen</button>`
       : `<div class="empty">Aún no hay sorteos guardados. El primero que hagas aparecerá aquí.</div>`}
     </div>`;
@@ -785,6 +791,10 @@ async function enviarCuestionarios(){
   if(lista.some(p=>!p.cuestionario) && !await asignarTipos(lista)) return;
   if(!await confirmar('¿Enviar el cuestionario?', `Se enviará a <b>${lista.length}</b> ${lista.length===1?'persona':'personas'}: ${lista.map(p=>esc(p.nombre)).join(', ')}.`, 'Enviar')) return;
   let ok=0;
+  if(lista.some(p=>!p.cuestionario)||pendiente) await subir();
+  toast(`✉️ Enviando ${lista.length} cuestionarios… Puedes salir de la app, Google seguirá enviándolos.`);
+  let r=null; try{ r=await llamar('enviarCuestionarios',{sid:s.id, pids:lista.map(p=>p.id)}); }catch(e){}
+  if(r && typeof r.enviados==='number'){ ok=r.enviados; await cargarNube(); toast(`Cuestionario enviado a ${ok} de ${lista.length} 🎄${r.fallos.length?' · Falló: '+r.fallos.join(', '):''}`); render(); return; }
   for(const p of lista){ toast(`✉️ Enviando a ${p.nombre}…`); if(await enviarCuestionarioA(s,p)) ok++; await sleep(300); }
   toast(`Cuestionario enviado a ${ok} de ${lista.length} 🎄`); render();
 }
@@ -1387,6 +1397,8 @@ async function empezarSorteo(id, simulacion=false){
     const cuando = await elegirCuando(anio, activos.length);
     if(!cuando) return;
     if(cuando!=='ahora') return programarSorteo(s, anio, cuando);
+    if(conectado()){ try{ ESTADO=await llamar('estado'); }catch(e){} }
+    if(ESTADO && ESTADO.restantes<activos.length && !await confirmar('Faltan correos por hoy',`Google solo deja enviar <b>${ESTADO.restantes}</b> correos más hoy y el sorteo necesita <b>${activos.length}</b>. Los que no salgan podrás reenviarlos mañana desde Historial. Mejor: programa el sorteo para mañana.`,'Enviar igualmente')) return;
   }
   let pares=null, nivel=0;
   for(nivel=0;nivel<3 && !pares;nivel++) pares=resolver(s, anio, nivel);
@@ -1404,16 +1416,17 @@ async function correr(s, anio, pares, simulacion){
   const ids=Object.keys(pares);
   app.innerHTML = `${decoHTML(temaDe(s))}
     <h1 style="font-size:34px">${esc(s.nombre)} ${anio}</h1>
-    <p class="sub">${simulacion?'🧪 Modo prueba: no se envía ni se guarda nada':'No cierres la app hasta que termine'}</p>
+    <p class="sub" id="runSub">${simulacion?'🧪 Modo prueba: no se envía ni se guarda nada':'Preparando las cartas…'}</p>
     <div class="bombo-wrap spinning" id="bw">${bomboSVG(Math.min(ids.length,22), temaDe(s))}</div>
     <div class="status" id="st">${TT.mezcla}</div>
     <div class="tray" id="tray"></div>
     <div id="fin"></div>`;
-  await sleep(2600);
+  const animacion=sleep(2600);
   let rec=null;
   if(!simulacion){
     s.historial = s.historial.filter(h=>h.anio!==anio);
-    rec={id:uid(), anio, creado:new Date().toISOString(), enc:enc(pares,s.salt), enviados:{}, estado:'enviado'};
+    // 'enviando': si el móvil se corta antes de avisar a Google, Google lo termina solo en sus tareas
+    rec={id:uid(), anio, creado:new Date().toISOString(), enc:enc(pares,s.salt), enviados:{}, estado:'enviando'};
     s.historial.push(rec); save();
     await subir();
     if(pendiente){
@@ -1425,17 +1438,42 @@ async function correr(s, anio, pares, simulacion){
   }
   // orden de envío aleatorio para que no se pueda deducir nada
   const orden=shuffle([...ids]); let ok=0, fallos=[];
+  let peticion=null;
+  if(!simulacion){ enNube=true; peticion=llamar('enviarSorteo',{sid:s.id, anio}).catch(e=>({error:e})); }
+  await animacion;
+  const bola=(gid,bien)=>{ const p=s.personas.find(x=>x.id===gid), i=s.personas.indexOf(p);
+    if(bien) ok++; else fallos.push(gid);
+    $('#tray').insertAdjacentHTML('beforeend', `<div class="tball ${bien?'':'fail'}" style="background:${color(i)}" title="${esc(p.nombre)}">${esc(iniciales(p.nombre))}<span class="ck">${bien?'✓':'!'}</span></div>`); };
+  let r=null;
+  if(!simulacion){
+    // Google envía todos los correos de una vez: aunque salgas de la app, sigue enviando
+    $('#runSub').innerHTML='📨 Google está enviando las cartas.<br>Puedes salir de la app: seguirá enviándolas.';
+    $('#st').textContent='✉️ Enviando '+ids.length+' cartas…';
+    r=await peticion;
+    enNube=false;
+    if(VIEW.v!=='run'){ busy=false; await cargarNube(); render(); return; }   // te fuiste: Google ya se encarga
+    if(r && r.enviados){ Object.assign(rec.enviados, r.enviados); rec.estado='enviado'; save(); }
+    else if(r && r.error){
+      // el móvil cortó la conexión (por ejemplo, al salir de la app), pero Google sigue enviando
+      $('#bw').classList.remove('spinning'); busy=false; cargarNube();
+      $('#st').textContent='📨 Google sigue enviando las cartas';
+      $('#runSub').textContent='';
+      $('#fin').innerHTML=`<div class="card" style="text-align:center"><div style="font-size:34px">🤫</div><b>El sorteo está guardado</b><p class="note">Google termina de enviar los correos aunque cierres la app. En un par de minutos mira en la pestaña Historial quién lo ha recibido; desde ahí puedes reenviar si a alguien le falta.</p></div>
+        <button class="btn block" style="margin-top:10px" onclick="go({v:'sorteo',id:'${s.id}',tab:'reglas'})">Volver al sorteo</button>`;
+      return;
+    } else r=null;   // código de Google antiguo: se envía desde la app
+  }
   for(const gid of orden){
     const p=s.personas.find(x=>x.id===gid);
     $('#st').textContent=TT.lleva(p.nombre);
+    if(r && r.enviados){ await sleep(120); bola(gid, r.enviados[gid]===true); continue; }
     let bien=true;
     try{ if(simulacion) await sleep(260); else { await enviarAPersona(s,anio,gid); await sleep(150); } }
-    catch(e){ bien=false; fallos.push(gid); console.warn(e); }
+    catch(e){ bien=false; console.warn(e); }
     if(rec){ rec.enviados[gid]=bien; save(); }
-    if(bien) ok++;
-    const i=s.personas.indexOf(p);
-    $('#tray').insertAdjacentHTML('beforeend', `<div class="tball ${bien?'':'fail'}" style="background:${color(i)}" title="${esc(p.nombre)}">${esc(iniciales(p.nombre))}<span class="ck">${bien?'✓':'!'}</span></div>`);
+    bola(gid,bien);
   }
+  if(!simulacion){ $('#runSub').textContent='Hecho'; rec.estado='enviado'; save(); }
   $('#bw').classList.remove('spinning');
   busy=false;
   if(!simulacion) subir();
@@ -1454,7 +1492,9 @@ async function correr(s, anio, pares, simulacion){
     <button class="btn block" style="margin-top:10px" onclick="go({v:'sorteo',id:'${s.id}',tab:'${simulacion?'personas':'reglas'}'})">Volver al sorteo</button>`;
   $('#retry')?.addEventListener('click', async ()=>{
     const b=$('#retry'); b.disabled=true; b.textContent='Reintentando…';
-    for(const gid of [...fallos]){ try{ await enviarAPersona(s,anio,gid); rec.enviados[gid]=true; save(); fallos.splice(fallos.indexOf(gid),1); await sleep(150);}catch(e){} }
+    let rr=null; try{ rr=await llamar('enviarSorteo',{sid:s.id, anio}); }catch(e){}
+    if(rr && rr.enviados){ Object.assign(rec.enviados, rr.enviados); save(); for(const gid of [...fallos]) if(rr.enviados[gid]===true) fallos.splice(fallos.indexOf(gid),1); }
+    else for(const gid of [...fallos]){ try{ await enviarAPersona(s,anio,gid); rec.enviados[gid]=true; save(); fallos.splice(fallos.indexOf(gid),1); await sleep(150);}catch(e){} }
     if(!fallos.length){ toast('¡Todos enviados! 🎄'); nevada(); villancico(); b.remove(); $('.warn')?.remove(); $('#st').textContent='✉️ ¡Todas las cartas entregadas!'; }
     else { b.disabled=false; b.textContent=`↻ Reintentar (${fallos.length} pendientes)`; }
   });
