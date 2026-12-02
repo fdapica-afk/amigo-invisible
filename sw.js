@@ -1,4 +1,4 @@
-const CACHE = 'amigo-invisible-v22';
+const CACHE = 'amigo-invisible-v23';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './Codigo-Google.gs', './cuestionario.html', './amigo.html','./votar.html'];
 
 self.addEventListener('install', e => {
@@ -14,6 +14,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // EmailJS, fuentes, etc. van directos a internet
+  if (url.pathname.endsWith('/version.json')) return; // el aviso de actualización siempre va a internet
   // Red primero (para recibir actualizaciones), caché si no hay conexión
   e.respondWith(
     fetch(req).then(res => {

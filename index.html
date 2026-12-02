@@ -85,6 +85,11 @@ textarea{min-height:200px;resize:vertical;line-height:1.45}
 .secret{background:var(--bg2);color:var(--gold);border-radius:8px;padding:1px 8px;font-weight:800}
 .note{font-size:14px;color:var(--ink2);line-height:1.45}
 .warn{background:#fff1d6;border:2px solid var(--gold);color:#5a3a06;border-radius:14px;padding:12px;font-size:14px;line-height:1.45;margin-bottom:14px}
+#actualiza{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(520px,calc(100% - 24px));z-index:60;background:var(--gold);color:var(--bg);border-radius:18px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);align-items:center;gap:10px;font-weight:800}
+#actualiza.show{display:flex;animation:subeAct .4s ease-out}
+#actualiza button{border:0;border-radius:12px;padding:10px 14px;font:800 15px Nunito,Arial;background:var(--bg);color:var(--gold2,#fff);cursor:pointer;flex:none}
+#actualiza .x{background:transparent;color:var(--bg);padding:6px 8px;font-size:18px}
+@keyframes subeAct{from{transform:translate(-50%,120%)}to{transform:translate(-50%,0)}}
 .banner{background:var(--bg3);border:2px solid var(--gold);color:#fff;border-radius:var(--r);padding:14px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:center;cursor:pointer}
 .empty{text-align:center;padding:16px 6px;color:var(--ink2)}
 .hist{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed #e3dccb}
@@ -158,6 +163,7 @@ body.invierno .fab{box-shadow:0 6px 0 #2f8f7a,0 10px 30px rgba(0,0,0,.4)}
 <div id="app"></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="card" id="modalBox"></div></div>
 <div id="toast" role="status"></div>
+<div id="actualiza" role="status"></div>
 <input type="file" id="fileExcel" class="sr" accept=".xlsx,.xls,.csv,.ods">
 <input type="file" id="fileBackup" class="sr" accept=".json,application/json">
 
@@ -202,6 +208,7 @@ function tipoDe(p){ return (p.edad && +p.edad < 16) ? 'ninos' : tipoPorNombre(p.
 const respondidoEsteAnio = p => !!(p.respondido && +String(p.respondido).slice(0,4) === new Date().getFullYear());
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
 const VERSION_GOOGLE = '3.6';
+const VERSION_APP = '3.7';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -503,6 +510,7 @@ function vHome(){
     <h1>Amigo invisible</h1>
     <p class="sub">${TEMA_APP[temaActual()].sub.replace('{anio}', (()=>{ const f=(DB.sorteos[0]||{}).evento?.fecha; return f? f.slice(0,4) : anio; })())}</p>
     <div class="bombo-wrap">${bomboSVG(14, temaActual())}</div>
+    ${bannerGoogle()}
     ${emailOk()?`<div style="text-align:center;margin:-4px 0 12px"><span id="nube" class="nube"></span></div>`:`<div class="banner" onclick="go({v:'ajustes'})"><span style="font-size:26px">✉️</span><div><b>Conecta el Gmail del sorteo</b><div style="font-size:14px;opacity:.9">Para guardar en la nube y enviar los correos. Se hace una sola vez. Toca aquí.</div></div></div>`}
     ${DB.sorteos.map((s,i)=>{
       const act = s.personas.filter(p=>p.activo!==false).length;
@@ -1274,6 +1282,11 @@ async function conectar(){
   catch(e){ CONF=antes; out.textContent='❌ '+String(e.message).slice(0,200); }
 }
 async function copiarCodigo(b){
+  const conClave=t=>t.replace("const CLAVE = 'cambia-esta-clave';", 'const CLAVE = '+JSON.stringify(CONF.clave||'FamiliaDapica').replace(/^"|"$/g,"'")+';');
+  if(window.ClipboardItem && navigator.clipboard?.write){
+    try{ const blob=fetch('Codigo-Google.gs',{cache:'no-store'}).then(r=>r.text()).then(t=>new Blob([conClave(t)],{type:'text/plain'}));
+      await navigator.clipboard.write([new ClipboardItem({'text/plain':blob})]); b.textContent='✓ Copiado'; return; }catch(e){}
+  }
   try{ let t=await (await fetch('Codigo-Google.gs',{cache:'no-store'})).text(); t=t.replace("const CLAVE = 'cambia-esta-clave';", 'const CLAVE = '+JSON.stringify(CONF.clave||'FamiliaDapica').replace(/^"|"$/g,"'")+';'); await navigator.clipboard.writeText(t); b.textContent='✓ Copiado'; }
   catch(e){ b.textContent='No se pudo copiar'; toast('Ábrelo desde la página publicada (GitHub) para poder copiarlo'); }
 }
@@ -1593,10 +1606,54 @@ function villancico(){
 }
 
 /* =========================================================
+   🔔 AVISO DE ACTUALIZACIÓN
+   ========================================================= */
+let ultimaComprobacion=0;
+async function comprobarActualizacion(){
+  if(!/^https?:/.test(location.protocol) || Date.now()-ultimaComprobacion<60000) return;
+  ultimaComprobacion=Date.now();
+  try{
+    const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
+    if(j.app && j.app!==VERSION_APP && esMasNueva(j.app,VERSION_APP)){
+      const el=$('#actualiza');
+      el.innerHTML=`<span style="font-size:24px">🎁</span><div style="flex:1;line-height:1.25">¡Nueva actualización!<div style="font-weight:600;font-size:13px">Versión ${esc(j.app)}${j.nota?' · '+esc(j.nota):''}</div></div><button id="actOk">Actualizar</button><button class="x" aria-label="Más tarde" id="actNo">✕</button>`;
+      el.classList.add('show');
+      $('#actOk').onclick=()=>actualizarApp(j.app);
+      $('#actNo').onclick=()=>el.classList.remove('show');
+    }
+  }catch(e){}
+}
+function esMasNueva(a,b){ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ if((x[i]||0)!==(y[i]||0)) return (x[i]||0)>(y[i]||0); } return false; }
+async function actualizarApp(v){
+  const b=$('#actOk'); if(b){ b.disabled=true; b.textContent='Actualizando…'; }
+  if(pendiente) await subir();
+  try{ const r=await navigator.serviceWorker?.getRegistration(); if(r) await r.update(); }catch(e){}
+  try{ for(const k of await caches.keys()) await caches.delete(k); }catch(e){}
+  // ?v= para saltarse la copia guardada de GitHub y traer la versión nueva
+  location.replace(location.pathname+'?v='+encodeURIComponent(v)+location.hash);
+}
+if(/[?&]v=/.test(location.search)){ history.replaceState(history.state,'',location.pathname+location.hash); setTimeout(()=>toast('✅ App actualizada a la versión '+VERSION_APP),600); }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') comprobarActualizacion(); });
+
+/* Aviso en el inicio si el código de Google se ha quedado antiguo */
+function bannerGoogle(){
+  if(!ESTADO || !ESTADO.version || !esMasNueva(VERSION_GOOGLE, ESTADO.version)) return '';
+  return `<div class="banner" style="cursor:default;display:block">
+    <div style="display:flex;gap:12px;align-items:center"><span style="font-size:26px">⚙️</span><div><b>Hay que actualizar el código de Google</b><div style="font-size:14px;opacity:.9">Tienes la ${esc(ESTADO.version)} y la nueva es la ${VERSION_GOOGLE}.</div></div></div>
+    <ol style="margin:10px 0 6px 18px;padding:0;font-size:14px;line-height:1.5"><li>Pulsa el botón: se copia el código (ya con tu clave) y se abre Google.</li><li>Abre el proyecto, borra el código y pega el nuevo. Guarda.</li><li>Implementar → Gestionar implementaciones → ✏️ → Nueva versión → Implementar.</li></ol>
+    <button class="btn gold block" onclick="copiarYAbrirGoogle(this)">📋 Copiar código y abrir Google</button></div>`;
+}
+async function copiarYAbrirGoogle(b){
+  await copiarCodigo(b);
+  if(/Copiado/.test(b.textContent)){ toast('Código copiado 📋 Ahora abre Google y pégalo'); b.outerHTML='<a class="btn gold block" style="text-decoration:none;text-align:center" href="https://script.google.com/home" target="_blank" rel="noopener">🔗 Abrir Google (ya está copiado)</a>'; }
+}
+
+/* =========================================================
    ARRANQUE
    ========================================================= */
 render();
-cargarNube().then(()=>cargarEstado());
+cargarNube().then(()=>cargarEstado()).then(()=>{ if(VIEW.v==='home' && bannerGoogle() && !$('#modal').classList.contains('show')) render(); });
+comprobarActualizacion();
 conexionDesdeEnlace();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
