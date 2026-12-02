@@ -116,6 +116,17 @@ code{background:var(--cream2);padding:1px 6px;border-radius:6px;font-size:14px;w
 .spinning .crank{animation-duration:.7s}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes jiggle{50%{transform:translateY(-6px)}}
+.btn.big{font-size:21px;padding:16px}
+.rp-nombre{font-family:'Cormorant Garamond',Georgia,serif;font-size:54px;line-height:1.05;color:var(--gold2);text-align:center;margin:4px 0 2px;min-height:60px}
+.rp-nombre.sale{animation:rpSale .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes rpSale{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.rp-turno{text-align:center;color:var(--cream2);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+.rp-cont{display:flex;justify-content:center;gap:10px;margin:8px 0 12px}
+.rp-cont span{background:rgba(255,255,255,.08);border-radius:999px;padding:6px 12px;font-weight:800;color:var(--cream);font-size:14px}
+.rp-lista{display:flex;flex-wrap:wrap;gap:6px}
+.rp-chip{border:2px solid #e3dccb;background:#fff;color:var(--ink);border-radius:999px;padding:7px 12px;font:700 14px Nunito,Arial;cursor:pointer}
+.rp-chip.hecho{background:#e8f2ec;border-color:#bcd8c7;color:#3d7a5c;text-decoration:line-through}
+.rp-chip.fuera{opacity:.5}
 .tray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:50px;margin:10px 0 4px}
 .tball{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#fff;position:relative;animation:pop .45s cubic-bezier(.3,1.6,.5,1);box-shadow:inset -5px -6px 0 rgba(0,0,0,.18),inset 4px 4px 0 rgba(255,255,255,.35)}
 .tball .ck{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:#fff;color:var(--green);font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}
@@ -208,7 +219,7 @@ function tipoDe(p){ return (p.edad && +p.edad < 16) ? 'ninos' : tipoPorNombre(p.
 const respondidoEsteAnio = p => !!(p.respondido && +String(p.respondido).slice(0,4) === new Date().getFullYear());
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
 const VERSION_GOOGLE = '3.6';
-const VERSION_APP = '3.7';   // súbela en cada actualización y también en version.json
+const VERSION_APP = '3.8';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -476,6 +487,8 @@ function render(){
   if(VIEW.v==='sorteo') return S(VIEW.id) ? vSorteo() : go({v:'home'});
   if(VIEW.v==='ajustes') return vAjustes();
   if(VIEW.v==='preguntas') return vPreguntas();
+  if(VIEW.v!=='reparto' && wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock=null; }
+  if(VIEW.v==='reparto') return S(VIEW.id) ? vReparto() : go({v:'home'});
   if(VIEW.v==='run') return; // la vista de sorteo en marcha se pinta aparte
 }
 
@@ -922,6 +935,11 @@ function tOpciones(s){
   const filaRc=i=>{ const r=rcs[i]||{}; return `<div class="row2" style="align-items:center;margin-top:8px"><input type="datetime-local" id="rc${i}" value="${aLocal(r.fecha)}"><span class="note" style="flex:none;width:110px;margin:0">${r.hecho?'✅ Enviado a '+(r.enviados??'')+(r.enviados===1?' persona':' personas'):r.fecha?'⏰ Pendiente':''}</span></div>`; };
   const finde = s.evento.fecha ? new Date(s.evento.fecha+'T11:00:00') : null; if(finde) finde.setDate(finde.getDate()+1);
   $('#tabBody').innerHTML = `
+    <div class="card" style="border:2px solid var(--gold)">
+      <b style="font-size:18px">🎬 Modo reparto</b>
+      <p class="note" style="margin-top:4px">Para el día de la quedada: deja el móvil en la mesa y la app saca al azar quién entrega el siguiente regalo. Solo dice quién entrega, nunca a quién, así que nada se descubre antes de tiempo.</p>
+      <button class="btn gold block" onclick="go({v:'reparto',id:'${s.id}'})">🎬 Empezar el reparto</button>
+    </div>
     ${ESTADO && !ESTADO.tareas ? `<div class="warn">⚠️ Las tareas automáticas no están activadas, así que los recordatorios y los envíos programados no saldrán solos. Actívalas en ⚙️ Ajustes.</div>`:''}
     <div class="card">
       <b style="font-size:18px">🎨 Tema</b>
@@ -1604,6 +1622,72 @@ function villancico(){
       b.connect(hp).connect(g).connect(ac.destination); b.start(tt); }
   }catch(e){}
 }
+
+/* =========================================================
+   🎬 MODO REPARTO: quién entrega el siguiente regalo
+   Solo muestra quién entrega, nunca a quién (eso no se descifra)
+   ========================================================= */
+let wakeLock=null;
+function participantesReparto(s){
+  const h=registroActualApp(s);
+  const ids = h ? Object.keys(dec(h.enc,s.salt)) : s.personas.filter(p=>p.activo!==false).map(p=>p.id);
+  return ids.map(id=>s.personas.find(p=>p.id===id)).filter(Boolean);
+}
+function estadoReparto(s){
+  const h=registroActualApp(s), anio=h?h.anio:new Date().getFullYear();
+  if(!s.reparto || s.reparto.anio!==anio){
+    // quien dijo que no viene empieza fuera (se puede meter tocándolo)
+    s.reparto={anio, hechos:[], fuera:participantesReparto(s).filter(p=>asisteDe(p,s)==='no').map(p=>p.id), actual:null};
+  }
+  return s.reparto;
+}
+function vReparto(){
+  const s=S(VIEW.id), R=estadoReparto(s), t=temaDe(s), todos=participantesReparto(s);
+  aplicarTema(t); window.scrollTo(0,0);
+  if('wakeLock' in navigator && !wakeLock) navigator.wakeLock.request('screen').then(w=>{ wakeLock=w; w.addEventListener('release',()=>wakeLock=null); }).catch(()=>{});
+  const quedan=todos.filter(p=>!R.hechos.includes(p.id) && !R.fuera.includes(p.id) && p.id!==R.actual);
+  const actual=s.personas.find(p=>p.id===R.actual);
+  const total=todos.length-R.fuera.length, hechos=R.hechos.length;
+  const fin=!actual && !quedan.length && hechos>0;
+  app.innerHTML = `${decoHTML(t)}
+    <div class="top"><button class="iconbtn" aria-label="Volver" onclick="history.back()">‹</button><h2>🎬 Reparto · ${esc(s.nombre)}</h2></div>
+    <div class="bombo-wrap" id="rpB">${bomboSVG(Math.max(1,Math.min(quedan.length+(actual?1:0),22)), t)}</div>
+    ${fin?`<div class="feliz">🎉 ¡Todos los regalos entregados!</div><p class="sub">¡Feliz ${t==='reyes'?'Día de Reyes':'Navidad'}!</p>`
+      : actual?`<div class="rp-turno">Turno ${hechos+1} de ${total} · entrega el regalo</div><div class="rp-nombre sale" id="rpN">${esc(actual.nombre)}</div>`
+      : `<div class="rp-turno">${hechos?'Siguiente turno':'¿Quién empieza?'}</div><div class="rp-nombre" id="rpN">🎁</div>`}
+    <div class="rp-cont"><span>✅ ${hechos} entregados</span><span>⏳ ${quedan.length+(actual?1:0)} quedan</span></div>
+    ${fin?'':actual?`<button class="btn gold block big" id="rpOk">✅ Entregado · siguiente</button>
+        <div class="row2" style="margin-top:8px"><button class="btn small" id="rpSalta">⏭️ No está ahora</button><button class="btn small" id="rpOtro">🎲 Sacar otro</button></div>`
+      : `<button class="btn gold block big" id="rpSaca" ${quedan.length?'':'disabled'}>🎲 ¿Quién entrega ${hechos?'ahora':'primero'}?</button>`}
+    <div class="card" style="margin-top:14px">
+      <b>Quedan por entregar</b> <span class="note">· toca un nombre para elegirlo tú (por ejemplo, si sigue quien acaba de recibir)</span>
+      <div class="rp-lista" style="margin-top:8px">${quedan.map(p=>`<button class="rp-chip" data-elige="${p.id}">${esc(p.nombre)}</button>`).join('')||'<span class="note">Nadie 🎉</span>'}</div>
+      ${R.hechos.length?`<b style="display:block;margin-top:12px">Ya han entregado</b><div class="rp-lista" style="margin-top:8px">${R.hechos.map(id=>{const p=s.personas.find(x=>x.id===id);return p?`<button class="rp-chip hecho" data-deshacer="${id}">${esc(p.nombre)}</button>`:'';}).join('')}</div><p class="note">Si te equivocas, toca un nombre tachado para devolverlo a la lista.</p>`:''}
+      ${R.fuera.length?`<b style="display:block;margin-top:12px">No vienen</b><div class="rp-lista" style="margin-top:8px">${R.fuera.map(id=>{const p=s.personas.find(x=>x.id===id);return p?`<button class="rp-chip fuera" data-dentro="${id}">${esc(p.nombre)}</button>`:'';}).join('')}</div><p class="note">Si al final ha venido, tócalo para meterlo.</p>`:''}
+      <button class="btn small block" style="margin-top:12px" id="rpReset">↺ Empezar el reparto de nuevo</button>
+    </div>`;
+  if(fin) setTimeout(nevada,200);
+  const guarda=()=>{ save(); vReparto(); };
+  $('#rpSaca')?.addEventListener('click',()=>sacarTurno(s));
+  $('#rpOtro')?.addEventListener('click',()=>{ R.actual=null; sacarTurno(s); });
+  $('#rpOk')?.addEventListener('click',()=>{ R.hechos.push(R.actual); R.actual=null; guarda(); if(quedan.length) setTimeout(()=>sacarTurno(s),350); });
+  $('#rpSalta')?.addEventListener('click',()=>{ R.actual=null; guarda(); toast('Vuelve a la lista: saldrá más tarde'); });
+  document.querySelectorAll('[data-elige]').forEach(b=>b.onclick=()=>{ R.actual=b.dataset.elige; guarda(); });
+  document.querySelectorAll('[data-deshacer]').forEach(b=>b.onclick=()=>{ R.hechos=R.hechos.filter(x=>x!==b.dataset.deshacer); guarda(); });
+  document.querySelectorAll('[data-dentro]').forEach(b=>b.onclick=()=>{ R.fuera=R.fuera.filter(x=>x!==b.dataset.dentro); guarda(); });
+  $('#rpReset').onclick=async()=>{ if(!await confirmar('¿Empezar de nuevo?','Se borra quién ha entregado ya.','Empezar de nuevo')) return; delete s.reparto; save(); vReparto(); };
+}
+async function sacarTurno(s){
+  const R=estadoReparto(s), todos=participantesReparto(s);
+  const quedan=todos.filter(p=>!R.hechos.includes(p.id) && !R.fuera.includes(p.id));
+  if(!quedan.length) return;
+  const b=$('#rpSaca')||$('#rpOtro'); if(b) b.disabled=true;
+  $('#rpB')?.classList.add('spinning');
+  const n=$('#rpN'), fin=Date.now()+(reduce?300:1700);
+  while(Date.now()<fin && n){ n.classList.remove('sale'); n.textContent=quedan[Math.floor(Math.random()*quedan.length)].nombre; n.style.opacity=.55; await sleep(90); }
+  R.actual=shuffle([...quedan])[0].id; save(); vReparto();
+}
+
 
 /* =========================================================
    🔔 AVISO DE ACTUALIZACIÓN
