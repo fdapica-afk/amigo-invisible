@@ -80,7 +80,8 @@ async function inicio(){
     if(['si','no','nose'].includes(R)){ try{ await llamar({accion:'asistencia',k:K,r:R}); D.asistencia=R; }catch(e){} }
     return contenido(R==='si'?'¡Genial, apuntado que vienes! 🙋':R==='no'?'Apuntado que no puedes ir. ¡Gracias por avisar!':R==='nose'?'Apuntado. Cuando lo sepas, cámbialo aquí abajo.':'');
   }
-  if(M==='preguntar' || M==='regalo' || D.revelado) return contenido();
+  if(M==='preguntar' || M==='regalo') return contenido();
+  vistaRasca(); return;   // se rasca cada vez que se entra
   vistaRasca();
 }
 
@@ -89,6 +90,7 @@ function vistaRasca(){
   app.innerHTML = `<h1>¡Hola, ${esc(D.nombre)}!</h1>
     <p class="sub">${EMO[D.tema]||'🎁'} ${esc(D.sorteo)} ${D.anio}<br>Rasca con el dedo para descubrir a tu amigo invisible</p>
     <div class="rasca" id="rasca"><div class="premio"><small>Te ha tocado regalar a…</small><b>${esc(D.amigo)}</b></div><canvas id="capa"></canvas></div>
+    <p class="sub" id="rascaAviso" style="font-size:14px;font-weight:700">Rasca toda la tarjeta 👆</p>
     <p class="sub" style="font-size:13px">🤫 Solo tú puedes ver esto</p>`;
   const box=document.getElementById('rasca'), c=document.getElementById('capa'), x=c.getContext('2d'), dpr=devicePixelRatio||1;
   const W=box.clientWidth, H=box.clientHeight; c.width=W*dpr; c.height=H*dpr; x.scale(dpr,dpr);
@@ -102,7 +104,11 @@ function vistaRasca(){
   const pos=e=>{ const r=c.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
   const rascar=p=>{ x.lineWidth=46; x.lineCap='round'; x.beginPath(); if(ult){ x.moveTo(ult.x,ult.y); x.lineTo(p.x,p.y); x.stroke(); } x.beginPath(); x.arc(p.x,p.y,23,0,7); x.fill(); ult=p;
     if(++mov%8===0) comprobar(); };
-  const comprobar=()=>{ if(hecho) return; const d=x.getImageData(0,0,c.width,c.height).data; let v=0,n=0; for(let i=3;i<d.length;i+=64){ n++; if(d[i]<128) v++; } if(v/n>0.5) descubrir(); };
+  // Hay que rascarla entera: se abre al llegar al 95 % (los bordes del todo son imposibles con el dedo)
+  const aviso=document.getElementById('rascaAviso');
+  const comprobar=()=>{ if(hecho) return; const d=x.getImageData(0,0,c.width,c.height).data; let v=0,n=0; for(let i=3;i<d.length;i+=16){ n++; if(d[i]<128) v++; }
+    const f=v/n; aviso.textContent = f>0.95?'¡Ya está! 🎉' : f>0.8?'¡Casi! Rasca lo que queda 👀' : f>0.4?'Sigue rascando… '+Math.round(f*100)+' %' : 'Rasca toda la tarjeta 👆';
+    if(f>0.95) descubrir(); };
   const descubrir=()=>{ if(hecho) return; hecho=true; c.style.opacity=0; setTimeout(()=>c.remove(),800); fiesta(); llamar({accion:'revelar',k:K}).catch(()=>{}); D.revelado=true; setTimeout(()=>contenido(),1600); };
   c.addEventListener('pointerdown',e=>{ abajo=true; ult=null; c.setPointerCapture(e.pointerId); rascar(pos(e)); });
   c.addEventListener('pointermove',e=>{ if(abajo) rascar(pos(e)); });
