@@ -221,7 +221,7 @@ const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
 const VERSION_GOOGLE = '3.9';
-const VERSION_APP = '3.15';   // súbela en cada actualización y también en version.json
+const VERSION_APP = '3.16';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -1980,8 +1980,9 @@ async function avisarActualizada(){
 if(/[?&]v=/.test(location.search)) history.replaceState(history.state,'',location.pathname+location.hash);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') comprobarActualizacion(); });
 
-/* Aviso en el inicio si el código de Google se ha quedado antiguo */
+/* Aviso en el inicio si el código de Google se ha quedado antiguo. Solo en el ordenador, que es donde se pega; en el móvil se ve en ⚙️ Ajustes */
 function bannerGoogle(){
+  if(matchMedia('(pointer:coarse)').matches) return '';
   if(!ESTADO || !ESTADO.version || !esMasNueva(VERSION_GOOGLE, ESTADO.version)) return '';
   return `<div class="banner" style="cursor:default;display:block">
     <div style="display:flex;gap:12px;align-items:center"><span style="font-size:26px">⚙️</span><div><b>Hay que actualizar el código de Google</b><div style="font-size:14px;opacity:.9">Tienes la ${esc(ESTADO.version)} y la nueva es la ${VERSION_GOOGLE}.</div></div></div>
