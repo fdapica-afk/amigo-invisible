@@ -6,7 +6,8 @@
  * atiende el cuestionario y la página "rasca y descubre", y hace las tareas
  * automáticas (recordatorios, sorteos programados, "¿qué regalaste?"...).
  *
- * Al actualizar:
+ * Para actualizar basta con pulsar "Actualizar Google" en la app: coge este archivo de GitHub.
+ * Solo si hay que pegarlo a mano:
  *  1) Cambia la CLAVE de abajo por tu contraseña (la misma de la app).
  *  2) Guarda 💾, elige la función darPermisos y pulsa ▶ Ejecutar (acepta los permisos nuevos).
  *  3) Implementar → Gestionar implementaciones → ✏️ → Versión: Nueva versión → Implementar.
@@ -14,7 +15,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.9';
+const VERSION = '3.10';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -22,6 +23,7 @@ const MAX_PREGUNTAS = 15;          // por persona y año
    ENTRADA
    ============================================================ */
 function doGet(e) {
+  const c = codigoInstalado(); if (c) return c.doGet(e);
   const p = (e && e.parameter) || {};
   if (p.t) return paginaAntigua(p.t);   // enlaces antiguos del cuestionario
   return responder(atender(p));
@@ -29,10 +31,71 @@ function doGet(e) {
 function doPost(e) {
   let p = {};
   try { p = JSON.parse(e.postData.contents); } catch (err) { return responder({ ok: false, error: 'Petición no válida' }); }
+  if (p.accion === 'actualizarCodigo' && !CARGADO()) return responder(actualizarCodigo(p));   // siempre lo hace el código pegado: si una versión sale mal, se arregla con otra
+  const c = codigoInstalado(); if (c) return c.doPost(e);
   return responder(atender(p));
 }
 function responder(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ============================================================
+   ACTUALIZARSE DESDE LA APP
+   El código pegado en Google coge de GitHub la versión nueva, la prueba y la guarda en el Drive del sorteo.
+   Desde entonces atiende la nueva. Si no se pudiera cargar, sigue atendiendo la pegada.
+   ============================================================ */
+const URL_CODIGO = 'https://fdapica-afk.github.io/amigo-invisible/Codigo-Google.gs';
+const ARCHIVO_CODIGO = 'amigo-invisible-codigo.txt';
+const LINEA_CLAVE = "const CLAVE = 'cambia-esta-" + "clave';";
+const CARGADO = () => typeof CLAVE_PEGADA !== 'undefined';   // esta copia es la descargada, no la pegada
+function masNueva(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+/* Prepara el código descargado con la clave de aquí (en GitHub, que es público, no está la clave) */
+function cargarCodigo(txt) {
+  const f = eval('(function (CLAVE_PEGADA) {\n' + txt.replace(LINEA_CLAVE, () => 'const CLAVE = CLAVE_PEGADA;') +
+    '\nreturn { version: VERSION, doGet: doGet, doPost: doPost, tareas: tareas, atender: atender };\n})');
+  return f(CLAVE);
+}
+function codigoInstalado() {
+  if (CARGADO()) return null;
+  try {
+    const v = PROPS().getProperty('codigo_version');
+    if (!v || !masNueva(v, VERSION)) return null;
+    const clave = 'codigo_' + PROPS().getProperty('codigo_f');
+    let txt = null; try { txt = CacheService.getScriptCache().get(clave); } catch (e) {}
+    if (!txt) {
+      txt = DriveApp.getFilesByName(ARCHIVO_CODIGO).next().getBlob().getDataAsString();
+      try { CacheService.getScriptCache().put(clave, txt, 21600); } catch (e) {}
+    }
+    const c = cargarCodigo(txt);
+    return c.version === v ? c : null;
+  } catch (e) { return null; }
+}
+function actualizarCodigo(p) {
+  if (CLAVE === 'cambia-esta-clave') return { ok: false, error: 'Falta poner tu clave en el código de Google' };
+  if (p.clave !== CLAVE) return { ok: false, error: 'Clave incorrecta' };
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(25000);
+    const r = UrlFetchApp.fetch(URL_CODIGO + '?t=' + Date.now(), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('GitHub no responde ahora. Inténtalo dentro de unos minutos');
+    const txt = r.getContentText('UTF-8'), v = (txt.match(/^const VERSION = '([\d.]+)';/m) || [])[1];
+    if (!v || txt.split(LINEA_CLAVE).length !== 2) throw new Error('El código de GitHub no es válido');
+    if (p.version && v !== p.version) throw new Error('GitHub todavía no tiene la versión nueva. Inténtalo dentro de unos minutos');
+    const puesta = PROPS().getProperty('codigo_version');
+    if (masNueva(VERSION, v) || (puesta && masNueva(puesta, v))) throw new Error('El código de GitHub es más antiguo que el tuyo');
+    // Antes de guardarlo se comprueba que arranca y que lee los datos
+    const c = cargarCodigo(txt), e = c.atender({ accion: 'estado', clave: CLAVE }), l = c.atender({ accion: 'leer', clave: CLAVE });
+    if (c.version !== v || !e.ok || e.version !== v || !l.ok) throw new Error('El código nuevo no ha pasado la prueba. Sigue funcionando el de antes');
+    ponerArchivo(ARCHIVO_CODIGO, txt);
+    PROPS().setProperty('codigo_f', String(Date.now())); PROPS().setProperty('codigo_version', v);
+    return { ok: true, instalada: v };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) };
+  } finally { lock.releaseLock(); }
 }
 
 /* Acciones públicas: las usan los familiares con su enlace secreto (sin clave) */
@@ -944,9 +1007,10 @@ function instalarTareas() {
 }
 function tareasActivas() { return ScriptApp.getProjectTriggers().some(tr => tr.getHandlerFunction() === 'tareas'); }
 function estado() {
-  return { ok: true, version: VERSION, tareas: tareasActivas(), restantes: MailApp.getRemainingDailyQuota(), copia: PROPS().getProperty('copia_f') || '' };
+  return { ok: true, version: VERSION, boton: true, tareas: tareasActivas(), restantes: MailApp.getRemainingDailyQuota(), copia: PROPS().getProperty('copia_f') || '' };
 }
 function tareas() {
+  const c = codigoInstalado(); if (c) return c.tareas();
   AUTOMATICO = true;
   try { hacerTareas(); } finally { AUTOMATICO = false; }
 }
@@ -1036,5 +1100,6 @@ function darPermisos() {
   Logger.log('Datos guardados: ' + (archivo() ? 'sí' : 'todavía no'));
   Logger.log('Tareas automáticas: ' + (tareasActivas() ? 'activas' : 'sin activar'));
   Logger.log('Correos en Enviados: ' + GmailApp.search('in:sent', 0, 1).length);
+  Logger.log('Conexión con GitHub: ' + (UrlFetchApp.fetch(URL_CODIGO, { muteHttpExceptions: true }).getResponseCode() === 200 ? 'sí' : 'no'));
   Logger.log('Versión: ' + VERSION);
 }
