@@ -220,8 +220,8 @@ const anioTemporada = () => { const f=new Date(); return f.getMonth()>=6 ? f.get
 const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.9';
-const VERSION_APP = '3.16';   // súbela en cada actualización y también en version.json
+const VERSION_GOOGLE = '3.10';
+const VERSION_APP = '3.17';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -1450,6 +1450,7 @@ async function pintarEstado(){
   el.innerHTML = `${vieja?'⚠️ El código de Google es una versión antigua ('+esc(e.version||'?')+'). Actualízalo.<br>':'✅ Código de Google al día ('+esc(e.version)+')<br>'}
     ${e.tareas?'✅ Tareas automáticas activas':'❌ Tareas automáticas sin activar'}<br>📮 Correos que puedes enviar hoy: <b>${e.restantes}</b>${e.copia?'<br>💾 Última copia automática: '+esc(fechaCorta(e.copia)):''}<br><span style="font-size:13px;color:var(--ink2)">Entra en el Gmail del sorteo un par de veces al año: Google puede borrar las cuentas que no se usan en dos años.</span>`;
   const b=$('#tareasBtn'); if(b) b.style.display=e.tareas?'none':'block';
+  const g=$('#googleBtn'); if(g){ g.style.display=e.boton?'block':'none'; g.disabled=false; g.classList.toggle('gold',vieja); g.textContent=vieja?'🔄 Actualizar Google':'🔄 Comprobar que se actualiza bien'; }
 }
 async function activarTareas(){
   const b=$('#tareasBtn'); b.disabled=true; b.textContent='Activando…';
@@ -1487,7 +1488,7 @@ function vAjustes(){
         <li><b>Implementar → Nueva implementación</b> → en el engranaje ⚙️ elige <b>Aplicación web</b>. Ejecutar como: <b>Yo</b>. Quién tiene acceso: <b>Cualquier usuario</b>. Pulsa <b>Implementar</b>.</li>
         <li>Copia la <b>URL de la aplicación web</b> y pégala arriba junto con tu clave. Pulsa <b>Conectar</b> y después <b>Probar</b>.</li>
       </ol>
-      <p class="note"><b>Al actualizar el código:</b> pega el nuevo, vuelve a poner tu clave, guarda, ejecuta <b>darPermisos</b> y publica con <b>Implementar → Gestionar implementaciones → ✏️ → Nueva versión</b>. Así la dirección no cambia.</p>
+      <p class="note"><b>Al actualizar el código:</b> cuando haya uno nuevo, pulsa <b>🔄 Actualizar Google</b> aquí abajo. Solo si no te sale ese botón: pega el nuevo, vuelve a poner tu clave, guarda, ejecuta <b>darPermisos</b> y publica con <b>Implementar → Gestionar implementaciones → ✏️ → Nueva versión</b>. Así la dirección no cambia.</p>
       <p class="note">Para usar la app en otro móvil (o que la use otra persona), basta con abrir la página y poner la misma dirección y clave. Verá los mismos sorteos.</p>
     </div>
     <div class="card">
@@ -1495,6 +1496,7 @@ function vAjustes(){
       <p class="note">Google envía solo los recordatorios, los sorteos programados y el correo de "¿qué regalaste?", aunque no abras la app.</p>
       <p class="note" id="estadoG" style="font-size:15px;color:var(--ink)"></p>
       <button class="btn gold block" id="tareasBtn" style="display:none" onclick="activarTareas()">▶ Activar tareas automáticas</button>
+      <button class="btn block" id="googleBtn" style="display:none" onclick="actualizarGoogle(this)">🔄 Actualizar Google</button>
     </div>
     <div class="card">
       <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">🧹 Borrar de "Enviados"</b><div class="pmail" style="white-space:normal">Después de cada envío, los correos se quitan de la carpeta Enviados del Gmail del sorteo, para que nadie pueda ver los resultados aunque entre en esa cuenta.</div></div>
@@ -1982,16 +1984,29 @@ document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState=
 
 /* Aviso en el inicio si el código de Google se ha quedado antiguo. Solo en el ordenador, que es donde se pega; en el móvil se ve en ⚙️ Ajustes */
 function bannerGoogle(){
+  if(ESTADO && ESTADO.boton) return !esMasNueva(VERSION_GOOGLE, ESTADO.version) ? '' : `<div class="banner" style="cursor:default;display:block">
+    <div style="display:flex;gap:12px;align-items:center"><span style="font-size:26px">⚙️</span><div><b>Hay una mejora para Google</b><div style="font-size:14px;opacity:.9">Pulsa el botón y se pone sola. No hay que copiar nada.</div></div></div>
+    <button class="btn gold block" style="margin-top:10px" onclick="actualizarGoogle(this)">🔄 Actualizar Google</button></div>`;
   if(matchMedia('(pointer:coarse)').matches) return '';
   if(!ESTADO || !ESTADO.version || !esMasNueva(VERSION_GOOGLE, ESTADO.version)) return '';
   return `<div class="banner" style="cursor:default;display:block">
     <div style="display:flex;gap:12px;align-items:center"><span style="font-size:26px">⚙️</span><div><b>Hay que actualizar el código de Google</b><div style="font-size:14px;opacity:.9">Tienes la ${esc(ESTADO.version)} y la nueva es la ${VERSION_GOOGLE}.</div></div></div>
-    <ol style="margin:10px 0 6px 18px;padding:0;font-size:14px;line-height:1.5"><li>Pulsa el botón: se copia el código (ya con tu clave) y se abre Google.</li><li>Abre el proyecto, borra el código y pega el nuevo. Guarda.</li><li>Implementar → Gestionar implementaciones → ✏️ → Nueva versión → Implementar.</li></ol>
+    <ol style="margin:10px 0 6px 18px;padding:0;font-size:14px;line-height:1.5"><li>Pulsa el botón: se copia el código (ya con tu clave) y se abre Google.</li><li>Abre el proyecto, borra el código y pega el nuevo. Guarda.</li><li>Elige arriba <b>darPermisos</b>, pulsa ▶ Ejecutar y acepta los permisos.</li><li>Implementar → Gestionar implementaciones → ✏️ → Nueva versión → Implementar.</li></ol>
+    <p style="margin:0 0 8px;font-size:14px">Es la última vez: después se actualizará con un botón.</p>
     <button class="btn gold block" onclick="copiarYAbrirGoogle(this)">📋 Copiar código y abrir Google</button></div>`;
+}
+/* Google coge de GitHub su código nuevo, lo prueba y lo pone. Si algo falla, sigue con el que tenía */
+async function actualizarGoogle(b){
+  const t=b.textContent; b.disabled=true; b.textContent='Actualizando…';
+  try{
+    const r=await llamar('actualizarCodigo',{version:VERSION_GOOGLE});
+    if(!r.instalada) throw new Error('Primero hay que pegar una vez el código nuevo en Google');
+    await cargarEstado(); toast('✅ Google está al día ('+r.instalada+')'); if(VIEW.v==='home') render(); else pintarEstado();
+  }catch(e){ b.disabled=false; b.textContent=t; toast('⚠️ '+(/fetch|network|load/i.test(e.message)?'Sin conexión. Inténtalo otra vez.':String(e.message).slice(0,140))); }
 }
 async function copiarYAbrirGoogle(b){
   await copiarCodigo(b);
-  if(/Copiado/.test(b.textContent)){ toast('Código copiado 📋 Ahora abre Google y pégalo'); b.outerHTML='<a class="btn gold block" style="text-decoration:none;text-align:center" href="https://script.google.com/home" target="_blank" rel="noopener">🔗 Abrir Google (ya está copiado)</a>'; }
+  if(/Copiado/.test(b.textContent)){ toast('Código copiado 📋 Ahora abre Google y pégalo'); b.outerHTML='<a class="btn gold block" style="text-decoration:none;text-align:center" href="https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fscript.google.com%2Fhome" target="_blank" rel="noopener">🔗 Abrir Google y elegir el Gmail del sorteo</a>'; }
 }
 
 /* =========================================================
