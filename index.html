@@ -85,11 +85,10 @@ textarea{min-height:200px;resize:vertical;line-height:1.45}
 .secret{background:var(--bg2);color:var(--gold);border-radius:8px;padding:1px 8px;font-weight:800}
 .note{font-size:14px;color:var(--ink2);line-height:1.45}
 .warn{background:#fff1d6;border:2px solid var(--gold);color:#5a3a06;border-radius:14px;padding:12px;font-size:14px;line-height:1.45;margin-bottom:14px}
-#actualiza{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(520px,calc(100% - 24px));z-index:60;background:var(--gold);color:var(--bg);border-radius:18px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);align-items:center;gap:10px;font-weight:800}
-#actualiza.show{display:flex;animation:subeAct .4s ease-out}
-#actualiza button{border:0;border-radius:12px;padding:10px 14px;font:800 15px Nunito,Arial;background:var(--bg);color:var(--gold2,#fff);cursor:pointer;flex:none}
-#actualiza .x{background:transparent;color:var(--bg);padding:6px 8px;font-size:18px}
-@keyframes subeAct{from{transform:translate(-50%,120%)}to{transform:translate(-50%,0)}}
+#actualiza{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));width:min(520px,calc(100% - 24px));z-index:60;background:var(--gold);color:var(--bg);border-radius:18px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);align-items:center;gap:10px;font-weight:800}
+#actualiza.show{display:flex;animation:bajaAct .4s ease-out}
+#actualiza .x{border:0;font:800 18px Nunito,Arial;background:transparent;color:var(--bg);padding:12px 14px;margin:-8px -8px -8px 0;cursor:pointer;flex:none}
+@keyframes bajaAct{from{transform:translate(-50%,-150%)}to{transform:translate(-50%,0)}}
 .banner{background:var(--bg3);border:2px solid var(--gold);color:#fff;border-radius:var(--r);padding:14px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:center;cursor:pointer}
 .empty{text-align:center;padding:16px 6px;color:var(--ink2)}
 .hist{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed #e3dccb}
@@ -222,7 +221,7 @@ const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
 const VERSION_GOOGLE = '3.7';
-const VERSION_APP = '3.11';   // súbela en cada actualización y también en version.json
+const VERSION_APP = '3.12';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -326,7 +325,13 @@ function repararTextos(){
   }
   return cambio;
 }
+let escribiendo = 0;   // peticiones a Google que cambian algo y aún no han terminado (la app no se recarga mientras tanto)
 async function llamar(accion, extra={}){
+  if(accion==='leer' || accion==='estado') return pedir(accion, extra);
+  escribiendo++;
+  try{ return await pedir(accion, extra); } finally{ escribiendo--; }
+}
+async function pedir(accion, extra){
   const r = await fetch(CONF.url.trim(), { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: soloAscii(JSON.stringify({accion, clave:CONF.clave, ...extra})) });
   let j; try{ j = await r.json(); }catch(e){ throw new Error('La dirección de conexión no responde bien. Revisa que termina en /exec y que el acceso es “Cualquier usuario”.'); }
   if(!j.ok){ if(/Clave incorrecta/i.test(j.error||'')) claveMal=true; throw new Error(j.error || 'Error'); }
@@ -1842,33 +1847,51 @@ async function sacarTurno(s){
 
 
 /* =========================================================
-   🔔 AVISO DE ACTUALIZACIÓN
+   🔔 ACTUALIZACIÓN AUTOMÁTICA
+   La app se pone al día sola en un momento tranquilo y después avisa
    ========================================================= */
-let ultimaComprobacion=0;
+const VISTA_KEY='amigoInvisible.version', INTENTO_KEY='amigoInvisible.intento';
+let ultimaComprobacion=0, versionNueva=null, actT=null, actualizando=false, tocado=0;
+for(const ev of ['pointerdown','keydown','input']) document.addEventListener(ev, ()=>{ tocado=Date.now(); }, true);
+function esMasNueva(a,b){ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ if((x[i]||0)!==(y[i]||0)) return (x[i]||0)>(y[i]||0); } return false; }
 async function comprobarActualizacion(){
   if(!/^https?:/.test(location.protocol) || Date.now()-ultimaComprobacion<60000) return;
   ultimaComprobacion=Date.now();
   try{
     const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
-    if(j.app && j.app!==VERSION_APP && esMasNueva(j.app,VERSION_APP)){
-      const el=$('#actualiza');
-      el.innerHTML=`<span style="font-size:24px">🎁</span><div style="flex:1;line-height:1.25">¡Nueva actualización!<div style="font-weight:600;font-size:13px">Versión ${esc(j.app)}${j.nota?' · '+esc(j.nota):''}</div></div><button id="actOk">Actualizar</button><button class="x" aria-label="Más tarde" id="actNo">✕</button>`;
-      el.classList.add('show');
-      $('#actOk').onclick=()=>actualizarApp(j.app);
-      $('#actNo').onclick=()=>el.classList.remove('show');
-    }
+    if(j.app && esMasNueva(j.app,VERSION_APP)){ versionNueva=j.app; if(!actT) actT=setInterval(actualizarSola,1500); actualizarSola(); }
   }catch(e){}
 }
-function esMasNueva(a,b){ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ if((x[i]||0)!==(y[i]||0)) return (x[i]||0)>(y[i]||0); } return false; }
-async function actualizarApp(v){
-  const b=$('#actOk'); if(b){ b.disabled=true; b.textContent='Actualizando…'; }
-  if(pendiente) await subir();
-  try{ const r=await navigator.serviceWorker?.getRegistration(); if(r) await r.update(); }catch(e){}
-  try{ for(const k of await caches.keys()) await caches.delete(k); }catch(e){}
-  // ?v= para saltarse la copia guardada de GitHub y traer la versión nueva
-  location.replace(location.pathname+'?v='+encodeURIComponent(v)+location.hash);
+/* Solo se recarga si no se pierde nada: ni sorteo en marcha, ni ventana abierta, ni algo a medio escribir o guardar */
+function momentoTranquilo(){
+  if(busy || escribiendo || NUBE==='subiendo' || document.visibilityState!=='visible' || $('#modal').classList.contains('show')) return false;
+  return !tocado || (VIEW.v==='home' && Date.now()-tocado>3000);
 }
-if(/[?&]v=/.test(location.search)){ history.replaceState(history.state,'',location.pathname+location.hash); setTimeout(()=>toast('✅ App actualizada a la versión '+VERSION_APP),600); }
+async function actualizarSola(){
+  if(actualizando || !versionNueva || !momentoTranquilo()) return;
+  const v=versionNueva;
+  actualizando=true;
+  try{
+    const [iv,it]=(sessionStorage.getItem(INTENTO_KEY)||'').split('|');
+    if(iv===v && Date.now()-it<600000) return;   // ya se ha intentado hace poco: nunca se recarga en bucle
+    // primero se baja la versión nueva; si GitHub aún no la tiene lista o no hay internet, se deja para luego
+    const t=await (await fetch(location.pathname,{cache:'reload'})).text();
+    if(!t.includes("const VERSION_APP = '"+v+"'")){ clearInterval(actT); actT=null; setTimeout(comprobarActualizacion,61000); return; }
+    if(!momentoTranquilo()) return;
+    sessionStorage.setItem(INTENTO_KEY, v+'|'+Date.now());
+    location.replace(location.pathname+'?v='+encodeURIComponent(v)+location.hash);
+  }catch(e){ clearInterval(actT); actT=null; }
+  finally{ actualizando=false; }
+}
+async function avisarActualizada(){
+  let antes=null; try{ antes=localStorage.getItem(VISTA_KEY); localStorage.setItem(VISTA_KEY, VERSION_APP); }catch(e){ return; }
+  if(antes ? !esMasNueva(VERSION_APP,antes) : !YA_USADA) return;   // misma versión, o app recién instalada
+  let nota=''; try{ const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json(); if(j.app===VERSION_APP) nota=j.nota||''; }catch(e){}
+  const el=$('#actualiza'), quitar=()=>el.classList.remove('show');
+  el.innerHTML=`<span style="font-size:24px">🎁</span><div style="flex:1;line-height:1.25">La app se ha actualizado<div style="font-weight:600;font-size:13px">Versión ${esc(VERSION_APP)}${nota?' · '+esc(nota):''}</div></div><button class="x" aria-label="Cerrar aviso">✕</button>`;
+  el.classList.add('show'); el.querySelector('.x').onclick=quitar; setTimeout(quitar,8000);
+}
+if(/[?&]v=/.test(location.search)) history.replaceState(history.state,'',location.pathname+location.hash);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') comprobarActualizacion(); });
 
 /* Aviso en el inicio si el código de Google se ha quedado antiguo */
@@ -1887,7 +1910,9 @@ async function copiarYAbrirGoogle(b){
 /* =========================================================
    ARRANQUE
    ========================================================= */
+const YA_USADA = !!localStorage.getItem(LS_KEY);
 render();
+avisarActualizada();
 cargarNube().then(()=>cargarEstado()).then(()=>{ if(VIEW.v==='home' && bannerGoogle() && !$('#modal').classList.contains('show')) render(); });
 comprobarActualizacion();
 conexionDesdeEnlace();
