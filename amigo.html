@@ -60,10 +60,20 @@ const soloAscii = t => t.replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).t
 const EMO = {navidad:'✨', reyes:'👑', invierno:'❄️'};
 let D = null;
 function aviso(t){ const el=document.getElementById('aviso'); el.textContent=t; el.style.display='block'; clearTimeout(aviso.t); aviso.t=setTimeout(()=>el.style.display='none',3500); }
-async function llamar(o){
-  const r = await fetch(URLG,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:soloAscii(JSON.stringify(o))});
+async function llamar(o, aunqueCierre=false){
+  const r = await fetch(URLG,{method:'POST',keepalive:aunqueCierre,headers:{'Content-Type':'text/plain;charset=utf-8'},body:soloAscii(JSON.stringify(o))});
   const j = await r.json(); if(!j.ok) throw new Error(j.error||'Error'); return j;
 }
+/* Apunta que ya lo ha abierto. Si falla la conexión lo reintenta, y también al recuperar internet o volver a la página */
+let abierto=0;   // 0 sin apuntar · 1 apuntándolo · 2 apuntado
+async function apuntarAbierto(n=0){
+  if(D.revelado || abierto) return;
+  abierto=1;
+  try{ await llamar({accion:'revelar',k:K}, true); abierto=2; D.revelado=true; }
+  catch(e){ abierto=0; apuntarAbierto.falta=true; if(n<4) setTimeout(()=>apuntarAbierto(n+1), [2000,5000,15000,60000][n]); }
+}
+const reintentarAbierto=()=>{ if(apuntarAbierto.falta && !document.hidden) apuntarAbierto(4); };
+addEventListener('online',reintentarAbierto); document.addEventListener('visibilitychange',reintentarAbierto);
 function tema(t){ document.body.className = (t==='cumple'?'invierno':t)||'navidad'; }
 function noValido(t){ app.innerHTML='<h1>Amigo invisible</h1><div class="card">'+esc(t||'Este enlace no es válido o ya no existe. Pide ayuda a quien organiza el sorteo.')+'</div>'; }
 
@@ -137,15 +147,15 @@ function vistaRasca(){
     const f=v/n;
     aviso.textContent = f>=1?'¡Ya está! 🎉' : f>0.85?'¡Casi! Rasca lo que queda del nombre 👀' : f>0.2?'Sigue rascando el nombre… '+Math.floor(f*100)+' %' : 'Rasca para descubrir el nombre 👆';
     if(f>=1) descubrir(); };
-  const descubrir=()=>{ if(hecho) return; hecho=true; c.style.opacity=0; setTimeout(()=>c.remove(),800); fiesta(); llamar({accion:'revelar',k:K}).catch(()=>{}); D.revelado=true; setTimeout(()=>contenido(),1600); };
-  c.addEventListener('pointerdown',e=>{ abajo=true; ult=null; c.setPointerCapture(e.pointerId); rascar(pos(e)); });
+  const descubrir=()=>{ if(hecho) return; hecho=true; c.style.opacity=0; setTimeout(()=>c.remove(),800); fiesta(); setTimeout(()=>contenido(),1600); };
+  c.addEventListener('pointerdown',e=>{ abajo=true; ult=null; c.setPointerCapture(e.pointerId); apuntarAbierto(); rascar(pos(e)); });
   c.addEventListener('pointermove',e=>{ if(abajo) rascar(pos(e)); });
   c.addEventListener('pointerup',()=>{ abajo=false; ult=null; comprobar(); });
 }
 
 /* ---------- Página con todo ---------- */
 function contenido(msg){
-  if(!D.revelado){ D.revelado=true; llamar({accion:'revelar',k:K}).catch(()=>{}); }   // cuenta como "lo ha abierto"
+  apuntarAbierto();   // cuenta como "lo ha abierto"
   const P=D.pistas||{ideas:[],resumen:[]};
   let h = `<h1>${EMO[D.tema]||'🎁'} ${esc(D.sorteo)} ${D.anio}</h1>
     <div class="card" style="text-align:center"><div class="nota">${msg?esc(msg)+'<br>':''}${esc(D.nombre)}, te ha tocado regalar a…</div><div class="grande">${esc(D.amigo)}</div></div>

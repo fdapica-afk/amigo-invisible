@@ -221,7 +221,7 @@ const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
 const VERSION_GOOGLE = '3.9';
-const VERSION_APP = '3.14';   // súbela en cada actualización y también en version.json
+const VERSION_APP = '3.15';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -922,7 +922,7 @@ function tReglas(s){
     <div class="card">
       <b style="font-size:18px">Sorteos anteriores</b>
       <p class="note" style="margin-top:4px">Los resultados se guardan cerrados con llave 🔒: la app los usa para las reglas, pero no los muestra a nadie, ni siquiera a ti.</p>
-      ${hist.length? hist.map(h=>{ const n=Object.keys(dec(h.enc,s.salt)).length; const env=Object.values(h.enviados||{}).filter(x=>x===true).length; const lei=Object.keys(h.leidos||{}).length;
+      ${hist.length? hist.map(h=>{ const n=Object.keys(dec(h.enc,s.salt)).length; const env=Object.keys(dec(h.enc,s.salt)).filter(i=>leLlego(h,i)).length; const lei=Object.keys(h.leidos||{}).length;
         if(h.estado==='programado') return `<div class="hist"><div class="y">${soloAnio(h.anio)}</div><div class="pinfo"><div class="pname">⏰ Programado</div><div class="pmail" style="white-space:normal">Se enviará el ${esc(fechaCorta(h.programado))} a ${n} personas</div></div>
           <button class="mini" aria-label="Cancelar" title="Cancelar" onclick="borrarAnio('${h.anio}')">✖️</button></div>`;
         return `<div class="hist"><div class="y">${soloAnio(h.anio)}</div><div class="pinfo"><div class="pname">${n} participantes</div><div class="pmail">${env} de ${n} correos enviados${h.estado==='enviando'&&env<n?' · 📨 Google enviará solo los que faltan':''}</div><div class="pmail">👀 ${lei} de ${n} lo han abierto</div></div>
@@ -1021,14 +1021,20 @@ async function enviarCuestionarios(){
   for(const p of lista){ toast(`✉️ Enviando a ${p.nombre}…`); if(await enviarCuestionarioA(s,p)) ok++; await sleep(300); }
   toast(`Cuestionario enviado a ${ok} de ${lista.length} 🎄`); render();
 }
+/* ¿Le ha llegado el correo? Vale lo que apuntó Google, que ya lo haya abierto o que tú lo hayas confirmado */
+const leLlego=(h,id)=>(h.enviados||{})[id]===true || !!(h.leidos||{})[id] || !!(h.confirmados||{})[id];
+function yaLeLlego(anio,id){
+  const s=S(VIEW.id), h=s.historial.find(x=>x.anio==anio); if(!h) return;
+  (h.confirmados ||= {})[id]=true; save(); const y=$('#modalBox').scrollTop; reenviar(anio); $('#modalBox').scrollTop=y; toast('Apuntado: ya lo tiene ✅');
+}
 function reenviar(anio){
   const s=S(VIEW.id), h=s.historial.find(x=>x.anio==anio), pares=dec(h.enc,s.salt);
   const ids=Object.keys(pares);
   modal(`<h3 style="margin:0 0 4px;font-size:20px">Reenviar correo · ${soloAnio(anio)}</h3>
     <p class="note">Para quien lo haya perdido. Se le vuelve a enviar su resultado sin que tú lo veas.</p>
-    ${ids.map((id,i)=>{ const p=s.personas.find(x=>x.id===id); if(!p) return ''; const st=(h.enviados||{})[id];
+    ${ids.map((id,i)=>{ const p=s.personas.find(x=>x.id===id); if(!p) return ''; const st=leLlego(h,id)?true:(h.enviados||{})[id];
       const leido=(h.leidos||{})[id];
-      return `<div class="person"><div class="av" style="background:${color(s.personas.indexOf(p))}">${esc(iniciales(p.nombre))}</div><div class="pinfo"><div class="pname">${esc(p.nombre)} ${st===true?'✅':st===false?'⚠️':''}</div><div class="pmail">${esc(p.email)}</div><div class="pmail">${leido?'👀 Lo ha abierto':'Sin abrir todavía'}</div></div><button class="btn small gold" id="rs_${id}" onclick="reenviarUno('${anio}','${id}')">Enviar</button></div>`; }).join('')}
+      return `<div class="person"><div class="av" style="background:${color(s.personas.indexOf(p))}">${esc(iniciales(p.nombre))}</div><div class="pinfo"><div class="pname">${esc(p.nombre)} ${st===true?'✅':st===false?'⚠️':''}</div><div class="pmail">${esc(p.email)}</div><div class="pmail">${leido?'👀 Lo ha abierto':'Sin abrir todavía'}</div>${st!==true&&h.estado!=='enviando'?`<button class="btn small" style="margin-top:6px" onclick="yaLeLlego('${anio}','${id}')">✓ Ya le llegó</button>`:''}</div><button class="btn small gold" id="rs_${id}" onclick="reenviarUno('${anio}','${id}')">Enviar</button></div>`; }).join('')}
     <button class="btn block" style="margin-top:12px" onclick="closeModal();render()">Cerrar</button>`);
 }
 async function reenviarUno(anio, id){
@@ -1351,14 +1357,14 @@ async function verResumen(sid){
   const s=S(sid), act=s.personas.filter(p=>p.activo!==false), ult=registroActualApp(s);
   const pend=act.filter(p=>!respondidoEsteAnio(p));
   let ids=[], env=0, lei=0, noLei=[], apunt=0;
-  if(ult){ ids=Object.keys(dec(ult.enc,s.salt)); env=ids.filter(i=>(ult.enviados||{})[i]===true).length; lei=ids.filter(i=>(ult.leidos||{})[i]).length;
+  if(ult){ ids=Object.keys(dec(ult.enc,s.salt)); env=ids.filter(i=>leLlego(ult,i)).length; lei=ids.filter(i=>(ult.leidos||{})[i]).length;
     noLei=ids.filter(i=>!(ult.leidos||{})[i]).map(i=>s.personas.find(p=>p.id===i)).filter(Boolean); apunt=s.personas.filter(p=>(p.regalos||[]).some(r=>r.anio===ult.anio)).length; }
   const fila=(t,v,extra='')=>`<div class="hist" style="align-items:flex-start"><div class="pinfo"><div class="pname">${t}</div>${extra?`<div class="pmail" style="white-space:normal">${extra}</div>`:''}</div><b style="font-size:18px">${v}</b></div>`;
   const pintar=(est)=>modal(`<h3 style="margin:0 0 6px;font-size:20px">📊 Resumen · ${esc(s.nombre)}</h3>
     <p class="note">Sin parejas: nadie puede ver quién regala a quién.</p>
     ${fila('👥 Participan', act.length)}
     ${fila('📋 Cuestionario rellenado este año', (act.length-pend.length)+' / '+act.length, pend.length?'Faltan: '+pend.map(p=>esc(p.nombre)).join(', '):'¡Todos! 🎉')}
-    ${ult?fila('✉️ Correos del sorteo '+soloAnio(ult.anio), env+' / '+ids.length):''}
+    ${ult?fila('✉️ Correos del sorteo '+soloAnio(ult.anio), env+' / '+ids.length, env<ids.length?'Sin confirmar: '+ids.filter(i=>!leLlego(ult,i)).map(i=>s.personas.find(p=>p.id===i)).filter(Boolean).map(p=>esc(p.nombre)).join(', ')+(ult.estado==='enviando'?'. Google los enviará solo.':'. Míralos en 📜 Historial → ✉️.'):''):''}
     ${ult?fila('👀 Lo han abierto', lei+' / '+ids.length, noLei.length?'Sin abrir: '+noLei.map(p=>esc(p.nombre)).join(', '):''):''}
     ${ult?fila('💬 Preguntas anónimas', est?est.preguntas+' ('+est.respondidas+' respondidas)':'…'):''}
     ${ult?fila('🎁 Han apuntado su regalo', apunt+' / '+ids.length):''}
