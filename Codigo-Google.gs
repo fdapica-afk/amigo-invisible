@@ -14,7 +14,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.7';
+const VERSION = '3.8';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -91,7 +91,40 @@ function archivo() {
 }
 function leer() {
   const f = archivo();
-  return f ? JSON.parse(f.getBlob().getDataAsString()) : null;
+  if (!f) return restaurarCopia(null);
+  try { return JSON.parse(f.getBlob().getDataAsString()); } catch (e) {}
+  Utilities.sleep(1500);   // por si justo se estaba guardando
+  const txt = archivo().getBlob().getDataAsString();
+  try { return JSON.parse(txt); } catch (e) { return restaurarCopia(txt); }
+}
+
+/* ---------- Copia automática en el mismo Drive: una por día de la semana ---------- */
+const nombreCopia = n => 'amigo-invisible-copia-' + n + '.json';
+const hoyTexto = () => { const f = new Date(); return f.getFullYear() + '-' + (f.getMonth() + 1) + '-' + f.getDate(); };
+function ponerArchivo(nombre, txt) {
+  const it = DriveApp.getFilesByName(nombre);
+  if (it.hasNext()) it.next().setContent(txt); else DriveApp.createFile(nombre, txt, 'application/json');
+}
+function hacerCopia(d) {
+  try {
+    if (!d || !(d.sorteos || []).some(s => (s.personas || []).length)) return;   // nunca se pisa una copia buena con datos vacíos
+    ponerArchivo(nombreCopia(new Date().getDay() + 1), JSON.stringify(Object.assign({}, d, { copiaDe: Date.now() })));
+    PROPS().setProperty('copia_dia', hoyTexto()); PROPS().setProperty('copia_f', ahoraISO()); PROPS().deleteProperty('copia_pendiente');
+  } catch (e) {}   // si falla la copia, la app sigue igual
+}
+/* Los datos no se pueden leer: se recupera la copia más reciente. Lo dañado se guarda aparte */
+function restaurarCopia(danado) {
+  let mejor = null;
+  for (let n = 1; n <= 7; n++) try {
+    const it = DriveApp.getFilesByName(nombreCopia(n)); if (!it.hasNext()) continue;
+    const c = JSON.parse(it.next().getBlob().getDataAsString());
+    if (c.sorteos && (!mejor || c.copiaDe > mejor.copiaDe)) mejor = c;
+  } catch (e) {}
+  if (!mejor) { if (danado === null) return null; throw new Error('El archivo de datos está dañado y no hay copia'); }
+  if (danado) ponerArchivo('amigo-invisible-danado.json', danado);
+  mejor.restauradoDe = mejor.revApp || 0; mejor.restaurado = ahoraISO(); mejor.revApp = Date.now(); delete mejor.copiaDe;
+  escribir(mejor);
+  return mejor;
 }
 function escribir(datos) {
   const txt = JSON.stringify(datos);
@@ -123,6 +156,7 @@ function guardar(datos, base) {
     if (actual && actual.sorteos && datos && datos.sorteos) mezclar(actual, datos);
     datos.revApp = Math.max(Date.now(), rv + 1);
     escribir(datos);
+    if (PROPS().getProperty('copia_dia') !== hoyTexto()) hacerCopia(datos);
     return { ok: true, revApp: datos.revApp };
   } finally { lock.releaseLock(); }
 }
@@ -192,9 +226,12 @@ function dec(str, salt) {
 
 function buscarSorteo(d, sid) { return (d.sorteos || []).find(s => s.id === sid); }
 function opciones(s) { const o = s.opciones || {}; return { tema: (o.tema === 'cumple' ? 'invierno' : o.tema) || 'navidad', rasca: o.rasca !== false, preguntas: o.preguntas !== false }; }
-/* El sorteo ya enviado más reciente (no cuenta uno programado que aún no se ha mandado) */
+/* Dos sorteos del mismo año (Reyes en enero y Navidad en diciembre) se guardan como 2027 y 2027.1; se enseña solo el año */
+const soloAnio = a => Math.floor(+a || 0);
+const deTemporada = h => h.creado ? h.creado >= anioTemporada() + '-07-01' : h.anio >= anioTemporada();
+/* El sorteo ya enviado más reciente de esta temporada (no cuenta uno programado que aún no se ha mandado, ni los de otros años) */
 function registroActual(s) {
-  return (s.historial || []).filter(h => h.estado !== 'programado').sort((a, b) => b.anio - a.anio)[0] || null;
+  return (s.historial || []).filter(h => h.estado !== 'programado' && deTemporada(h)).sort((a, b) => b.anio - a.anio)[0] || null;
 }
 function fechaTexto(ev) {
   if (!ev || !ev.fecha) return 'por decidir';
@@ -274,7 +311,7 @@ function pistas(p, anio) {
   const extra = [];
   if (p.edad) extra.push({ q: 'Edad', a: p.edad + ' años' });
   const previos = (p.regalos || []).filter(r => r.anio < anio && r.que).sort((a, b) => b.anio - a.anio);
-  if (previos.length) extra.push({ q: 'Regalos de otros años (para no repetir)', a: previos.map(r => r.anio + ': ' + r.que).join('\n') });
+  if (previos.length) extra.push({ q: 'Regalos de otros años (para no repetir)', a: previos.map(r => soloAnio(r.anio) + ': ' + r.que).join('\n') });
   return { ideas: ideas, resumen: extra.concat(resumen) };
 }
 function pistasHTML(t, pk) {
@@ -295,7 +332,7 @@ function enviarResultado(sid, anio, pid) {
   const d = leer(), s = buscarSorteo(d, sid);
   if (!s) throw new Error('Sorteo no encontrado');
   const h = (s.historial || []).find(x => x.anio == anio);
-  if (!h) throw new Error('No hay sorteo de ' + anio);
+  if (!h) throw new Error('No hay sorteo de ' + soloAnio(anio));
   correoResultado(d, s, h, pid);
   conDatos(dd => { const hh = (buscarSorteo(dd, sid).historial || []).find(x => x.anio == anio); if (hh) { hh.enviados = hh.enviados || {}; hh.enviados[pid] = true; hh.porAvisar = (hh.porAvisar || []).filter(x => x !== pid); } });
   limpiarEnviados(false);
@@ -314,7 +351,7 @@ function enviarSorteo(sid, anio) {
     const d = leer(), s = buscarSorteo(d, sid);
     if (!s) throw new Error('Sorteo no encontrado');
     const h = registro(d);
-    if (!h) throw new Error('No hay sorteo de ' + anio);
+    if (!h) throw new Error('No hay sorteo de ' + soloAnio(anio));
     const res = {}, ya = h.enviados || {}, intentos = h.intentos || {}, todos = Object.keys(dec(h.enc, s.salt));
     let cupo = true;
     barajar(todos.slice()).forEach(pid => {
@@ -330,6 +367,7 @@ function enviarSorteo(sid, anio) {
     const pendientes = todos.filter(pid => !res[pid] && (intentos[pid] || 0) < MAX_INTENTOS).length;
     conDatos(dd => { const hh = registro(dd); if (hh && hh.enc === h.enc) { hh.estado = pendientes ? 'enviando' : 'enviado'; hh.enviandoDesde = ahoraISO(); } });
     limpiarEnviados(false);
+    hacerCopia(leer());
     return { ok: true, enviados: res, pendientes: pendientes };
   } finally { PROPS().deleteProperty(clave); }
 }
@@ -341,7 +379,7 @@ function enviarAjuste(sid, anio) {
   try {
     const registro = dd => (buscarSorteo(dd, sid).historial || []).find(x => x.anio == anio);
     const d = leer(), s = buscarSorteo(d, sid), h = s && registro(d);
-    if (!h) throw new Error('No hay sorteo de ' + anio);
+    if (!h) throw new Error('No hay sorteo de ' + soloAnio(anio));
     let n = 0, faltan = 0;
     (h.porAvisar || []).filter(pid => s.personas.some(p => p.id === pid)).forEach(pid => {
       try { correoResultado(d, s, h, pid); } catch (e) { faltan++; return; }
@@ -349,6 +387,7 @@ function enviarAjuste(sid, anio) {
       conDatos(dd => { const hh = registro(dd); if (hh && hh.enc === h.enc) { hh.porAvisar = (hh.porAvisar || []).filter(x => x !== pid); hh.enviados = hh.enviados || {}; hh.enviados[pid] = true; } });
     });
     limpiarEnviados(false);
+    hacerCopia(leer());
     return { ok: true, enviados: n, pendientes: faltan };
   } finally { PROPS().deleteProperty(clave); }
 }
@@ -356,11 +395,13 @@ function enviarAjuste(sid, anio) {
 /* ---------- Envíos a mucha gente: se apunta a quién ha llegado ya ----------
    Si se corta o se acaba el cupo del día, se sigue más tarde por donde iba, sin repetir a nadie.
    Un correo que falla por otra causa (dirección mal escrita) no para a los demás. */
+let AUTOMATICO = false;   // true mientras trabaja la tarea automática
 function masivo(tipo, sid, extra, personas, enviarA) {
   const props = PROPS(), clave = 'masivo_' + tipo + '_' + sid;
   let r = null; try { r = JSON.parse(props.getProperty(clave) || 'null'); } catch (e) {}
   if (r && r.activo && Date.now() - r.f < 2 * 60 * 1000) throw new Error('Google todavía está enviando estos correos');
-  if (!r || Date.now() - r.f > 3 * 24 * 3600 * 1000) r = { tipo: tipo, sid: sid, hechos: [] };
+  // Pedido otra vez a mano al cabo de unos días: es un envío nuevo. La tarea automática nunca empieza de cero
+  if (!r || (!AUTOMATICO && Date.now() - r.f > 3 * 24 * 3600 * 1000)) r = { tipo: tipo, sid: sid, hechos: [] };
   r.extra = extra;
   const apuntar = activo => { r.activo = activo; r.f = Date.now(); props.setProperty(clave, JSON.stringify(r)); };
   apuntar(true);
@@ -372,6 +413,7 @@ function masivo(tipo, sid, extra, personas, enviarA) {
     catch (e) { if (sinCupo(e)) pendientes++; else fallos.push(p.nombre); }
   });
   if (pendientes) apuntar(false); else props.deleteProperty(clave);
+  props.setProperty('copia_pendiente', '1');   // la próxima tarea guarda copia con estos envíos ya apuntados
   limpiarEnviados(false);
   return { ok: true, enviados: n, fallos: fallos, pendientes: pendientes };
 }
@@ -385,6 +427,7 @@ function reanudarMasivos() {
     let r = null; try { r = JSON.parse(todo[k]); } catch (e) {}
     if (r && !REANUDAR[r.tipo]) return;                         // recordatorio y víspera se reanudan en su propia tarea
     if (r && Date.now() - r.f < 10 * 60 * 1000) return;
+    if (r && Date.now() - r.f > 15 * 24 * 3600 * 1000) { props.deleteProperty(k); return; }   // demasiado viejo: ya no viene a cuento
     try { REANUDAR[r.tipo](r); } catch (e) { props.deleteProperty(k); }
   });
 }
@@ -581,7 +624,7 @@ function avisarCambios(sid, pid) {
   const props = PROPS(), clave = 'aviso_' + pid, ultimo = +props.getProperty(clave) || 0;
   if (Date.now() - ultimo < 30 * 60 * 1000) return;              // como mucho uno cada media hora
   const d = leer(), s = buscarSorteo(d, sid), h = s && registroActual(s);
-  if (!h || h.anio < anioTemporada() || repartoPasado(s)) return;
+  if (!h || repartoPasado(s)) return;
   const pares = dec(h.enc, s.salt), gid = Object.keys(pares).find(g => pares[g] === pid);
   const g = gid && s.personas.find(x => x.id === gid), a = s.personas.find(x => x.id === pid);
   if (!g || !a || !emailValido(g.email)) return;
@@ -613,7 +656,7 @@ function datosAmigo(k) {
     .map(q => ({ id: q.id, texto: q.texto, respuesta: q.resp || '' }));
   const regalo = a && (a.regalos || []).find(x => x.anio === h.anio);
   return Object.assign(base, {
-    anio: h.anio, amigo: a ? a.nombre : null, revelado: !!(h.leidos && h.leidos[p.id]),
+    anio: soloAnio(h.anio), amigo: a ? a.nombre : null, revelado: !!(h.leidos && h.leidos[p.id]),
     evento: { fecha: fechaTexto(ev), lugar: ev.lugar || 'por decidir', presupuesto: presupuestoTexto(ev) },
     pistas: a ? pistas(a, h.anio) : { ideas: [], resumen: [] },
     rasca: op.rasca, preguntasActivas: op.preguntas, preguntas: preguntas, recibidas: recibidas, maxPreguntas: MAX_PREGUNTAS,
@@ -820,10 +863,15 @@ function instalarTareas() {
 }
 function tareasActivas() { return ScriptApp.getProjectTriggers().some(tr => tr.getHandlerFunction() === 'tareas'); }
 function estado() {
-  return { ok: true, version: VERSION, tareas: tareasActivas(), restantes: MailApp.getRemainingDailyQuota() };
+  return { ok: true, version: VERSION, tareas: tareasActivas(), restantes: MailApp.getRemainingDailyQuota(), copia: PROPS().getProperty('copia_f') || '' };
 }
 function tareas() {
+  AUTOMATICO = true;
+  try { hacerTareas(); } finally { AUTOMATICO = false; }
+}
+function hacerTareas() {
   const d = leer(); if (!d || !d.sorteos) return;
+  if (PROPS().getProperty('copia_dia') !== hoyTexto() || PROPS().getProperty('copia_pendiente')) hacerCopia(d);
   const ahora = Date.now();
   d.sorteos.forEach(s => {
     // 1) Sorteo programado

@@ -220,8 +220,8 @@ const anioTemporada = () => { const f=new Date(); return f.getMonth()>=6 ? f.get
 const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.7';
-const VERSION_APP = '3.12';   // súbela en cada actualización y también en version.json
+const VERSION_GOOGLE = '3.8';
+const VERSION_APP = '3.13';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -353,6 +353,10 @@ async function cargarNube(){
     const j = await llamar('leer'), mismo = localStorage.getItem(SYNC_KEY)===CONF.url;
     if(j.datos && Array.isArray(j.datos.sorteos)){
       if(mismo && (j.datos.revApp||0) < (DB.revApp||0)){ setNube(pendiente?'subiendo':'ok'); if(pendiente){ nubeCargada=true; await subir(); } return; }   // respuesta atrasada: ya hemos guardado algo más nuevo
+      if(mismo && j.datos.restaurado && j.datos.restaurado!==DB.restaurado && (DB.revApp||0) >= (j.datos.restauradoDe||0)){
+        // Google ha tenido que recuperar una copia y este móvil tiene los datos más nuevos: se suben los de aquí
+        DB.revApp=j.datos.revApp; DB.restaurado=j.datos.restaurado; ponerBase(j.datos); nubeCargada=true; save(); await subir(); return;
+      }
       const juntar = pendiente && mismo && BASE;
       volcar(DB, juntar ? fusionarDatos(j.datos) : j.datos); ponerBase(j.datos); if(!juntar) ponerPendiente(false);
       guardarLocal(); localStorage.setItem(SYNC_KEY, CONF.url); nubeCargada = true;
@@ -616,7 +620,7 @@ function vHome(){
       const ult = [...s.historial].sort((a,b)=>b.anio-a.anio)[0];
       return `<div class="card ribbon sorteo-card" onclick="go({v:'sorteo',id:'${s.id}',tab:'personas'})">
         <div style="flex:1;min-width:0"><div class="big">${esc(s.nombre)}</div>
-        <div class="meta"><span class="badge">👥 ${act} ${act===1?'persona':'personas'}</span>${s.evento.fecha?`<span class="badge">📅 ${new Date(s.evento.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</span>`:''}${ult?(ult.estado==='programado'?`<span class="badge">⏰ Se envía el ${esc(fechaCorta(ult.programado))}</span>`:`<span class="badge ok">✓ Sorteado ${ult.anio}</span>`):''}</div></div>
+        <div class="meta"><span class="badge">👥 ${act} ${act===1?'persona':'personas'}</span>${s.evento.fecha?`<span class="badge">📅 ${new Date(s.evento.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</span>`:''}${ult?(ult.estado==='programado'?`<span class="badge">⏰ Se envía el ${esc(fechaCorta(ult.programado))}</span>`:`<span class="badge ok">✓ Sorteado ${soloAnio(ult.anio)}</span>`):''}</div></div>
         <div class="arrow">›</div></div>`;
     }).join('')}
     <button class="btn ghost block" onclick="crearSorteo()">＋ Nuevo sorteo</button>
@@ -662,6 +666,7 @@ function tPersonas(s){
           <button class="mini" aria-label="Editar" onclick="editarPersona('${p.id}')">✏️</button>
         </div>`).join('') : `<div class="empty">Todavía no hay nadie. Añade a la familia aquí abajo o importa tu Excel.</div>`}
       </div>
+      ${fueraDelSorteo(s).length?`<p class="note">ℹ️ No están en el sorteo de este año: <b>${fueraDelSorteo(s).map(p=>esc(p.nombre)).join(', ')}</b>.</p><button class="btn small" onclick="meterEnSorteo('${s.id}')">＋ Añadir al sorteo</button>`:''}
     </div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:18px">📋 Cuestionario de gustos</b><span class="badge ok">${s.personas.filter(respondidoEsteAnio).length} de ${s.personas.length} rellenado</span></div>
@@ -695,7 +700,7 @@ async function togglePersona(id, on){
   if(h){
     const pares=dec(h.enc,s.salt);
     if(!on && (id in pares)){
-      const r=await tresOpciones(`¿Quitar a ${esc(p.nombre)} del sorteo de ${h.anio}?`, `${esc(p.nombre)} ya está en el sorteo de este año. Si le quitas, la persona que le regalaba pasará a regalar a otra y <b>solo reciben correo nuevo las personas que cambian</b> (una o dos). Nadie más se entera.`, 'Quitar del sorteo', 'Solo para próximos años');
+      const r=await tresOpciones(`¿Quitar a ${esc(p.nombre)} del sorteo de ${soloAnio(h.anio)}?`, `${esc(p.nombre)} ya está en el sorteo de este año. Si le quitas, la persona que le regalaba pasará a regalar a otra y <b>solo reciben correo nuevo las personas que cambian</b> (una o dos). Nadie más se entera.${notaPasado(s)}`, 'Quitar del sorteo', 'Solo para próximos años');
       if(r===null){ render(); return; }
       if(r===1 && !await ajustarSorteo(s, 'baja', id)){ render(); return; }
       p.activo=false; save();
@@ -709,7 +714,9 @@ async function togglePersona(id, on){
   p.activo=on; save(); render();
 }
 /* El sorteo de este año ya enviado (si lo hay) */
-function sorteoVivo(s){ const h=registroActualApp(s), f=(s.evento||{}).fecha; if(f && new Date(f+'T23:59:59')<new Date()) return null; return (h && h.anio>=anioTemporada()) ? h : null; }
+function sorteoVivo(s){ return registroActualApp(s); }
+const repartoPasado = s => { const f=(s.evento||{}).fecha; return !!f && new Date(f+'T23:59:59')<new Date(); };
+const notaPasado = s => repartoPasado(s) ? '<br><br>📅 Según ✉️ Mensaje, el reparto ya pasó ('+esc(fechaTexto(s.evento))+'). Reajusta solo si se ha aplazado.' : '';
 /* Sorteo hecho pero que todavía no se ha enviado: como nadie lo sabe, si cambia la gente se vuelve a hacer entero */
 function sorteoProgramado(s){ return (s.historial||[]).find(h=>h.estado==='programado')||null; }
 async function rehacerProgramado(s){
@@ -735,7 +742,7 @@ async function resolverConAviso(s, anio, sinPreguntar=false){
 }
 const NO_SALE = s => (s.exclusiones||[]).length ? 'No se puede hacer el sorteo con esas parejas prohibidas. Quita alguna en Historial.' : 'No se pudo hacer el sorteo. Prueba con más personas.';
 /* Alguien del sorteo de este año que ya no está en la lista (se borró sin reajustar) */
-function huecoSorteo(s){ const h=sorteoVivo(s); return h ? Object.keys(dec(h.enc,s.salt)).find(id=>!s.personas.some(p=>p.id===id)) : null; }
+function huecoSorteo(s){ const h=sorteoVivo(s); return h && !repartoPasado(s) ? Object.keys(dec(h.enc,s.salt)).find(id=>!s.personas.some(p=>p.id===id)) : null; }
 async function repararSorteo(sid){
   const s=S(sid), id=huecoSorteo(s); if(!id) return render();
   if(!await confirmar('¿Reparar el sorteo?','Se quita a quien ya no está y se reajusta lo mínimo. Reciben un correo nuevo solo las personas que cambian (una o dos).','Reparar')) return;
@@ -750,7 +757,7 @@ function tresOpciones(titulo, texto, a, b){
 }
 async function ofrecerAlta(s, p){
   const h=sorteoVivo(s); if(!h || (p.id in dec(h.enc,s.salt))) return;
-  const r=await tresOpciones(`¿Añadir a ${esc(p.nombre)} al sorteo de ${h.anio}?`, `El sorteo de este año ya está hecho. Si lo añades, <b>solo cambia una persona</b>: esa persona pasará a regalar a ${esc(p.nombre)}, y ${esc(p.nombre)} regalará a quien le tocaba a ella. Solo esas dos reciben correo.`, 'Añadir al sorteo', 'Solo para próximos años');
+  const r=await tresOpciones(`¿Añadir a ${esc(p.nombre)} al sorteo de ${soloAnio(h.anio)}?`, `El sorteo de este año ya está hecho. Si lo añades, <b>solo cambia una persona</b>: esa persona pasará a regalar a ${esc(p.nombre)}, y ${esc(p.nombre)} regalará a quien le tocaba a ella. Solo esas dos reciben correo.${notaPasado(s)}`, 'Añadir al sorteo', 'Solo para próximos años');
   if(r===1) await ajustarSorteo(s, 'alta', p.id);
 }
 /* ¿Se puede que g regale a x, según las reglas de años anteriores? */
@@ -768,7 +775,10 @@ async function ajustarSorteo(s, tipo, pid){
   await cargarNube(); if(NUBE==='error') return mal('⚠️ Sin conexión con la nube. Inténtalo de nuevo.');
   s=S(s.id); const h=s&&sorteoVivo(s); if(!h) return false;
   const pares=dec(h.enc,s.salt), anio=h.anio, ok=(g,x)=>permitido(s,anio,g,x), no=vetos(s);
-  if((pid in pares)===(tipo==='alta')) return true;   // ya estaba hecho
+  const nuevos=tipo==='alta' ? [].concat(pid).filter(x=>!(x in pares)) : [];
+  if(tipo==='alta' ? !nuevos.length : !(pid in pares)) return true;   // ya estaba hecho
+  const afectados=new Set();
+  for(const nuevo of tipo==='alta'?nuevos:[null]){
   // Todas las formas de reajustar cambiando a una o dos personas: cada una dice a quién regala ahora quien cambia
   let formas;
   if(tipo==='baja'){
@@ -777,19 +787,20 @@ async function ajustarSorteo(s, tipo, pid){
     if(Object.keys(pares).length<3) return mal('Quedarían menos de 3 personas en el sorteo');
     const otros=shuffle(Object.keys(pares).filter(k=>k!==g && k!==y));
     formas = y===g ? otros.map(k=>({[g]:pares[k],[k]:g})) : [{[g]:y}, ...otros.map(k=>({[g]:pares[k],[k]:y}))];
-  } else formas=shuffle(Object.keys(pares)).map(k=>({[k]:pid,[pid]:pares[k]}));
+  } else formas=shuffle(Object.keys(pares)).map(k=>({[k]:nuevo,[nuevo]:pares[k]}));
   formas=formas.filter(f=>Object.keys(f).every(k=>k!==f[k] && !no.has(k+'|'+f[k])));
   const forma=formas.find(f=>Object.keys(f).every(k=>ok(k,f[k]))) || formas[0];
   if(!forma) return mal(NO_SALE(s));
-  const afectados=Object.keys(forma); Object.assign(pares,forma);
+  Object.keys(forma).forEach(k=>afectados.add(k)); Object.assign(pares,forma);
+  }
   // comprobación: todos regalan y reciben una vez, nadie a sí mismo
   const ks=Object.keys(pares), vs=new Set(Object.values(pares));
   if(vs.size!==ks.length || ks.some(k=>pares[k]===k || !vs.has(k))) return mal('No se pudo reajustar. Inténtalo otra vez.');
   const antes=JSON.parse(JSON.stringify(h)), nuevo=enc(pares,s.salt);
   h.enc=nuevo; h.enviados=h.enviados||{}; h.cambiados=h.cambiados||{};
-  if(tipo==='baja'){ delete h.enviados[pid]; if(h.leidos) delete h.leidos[pid]; delete h.cambiados[pid]; } else h.enviados[pid]=false;
+  if(tipo==='baja'){ delete h.enviados[pid]; if(h.leidos) delete h.leidos[pid]; delete h.cambiados[pid]; } else nuevos.forEach(x=>{ h.enviados[x]=false; });
   // El Historial no cambia para quien se reajusta: si no, se podría deducir quién le regala a quién
-  afectados.forEach(a=>{ if(a!==pid) h.cambiados[a]=true; });
+  afectados.forEach(a=>{ if(!nuevos.includes(a)) h.cambiados[a]=true; });
   h.porAvisar=[...new Set([...(h.porAvisar||[]).filter(a=>a in pares), ...afectados])]; h.avisarDesde=new Date().toISOString();
   h.ajustes=(h.ajustes||[]).concat([{tipo, f:new Date().toISOString()}]);
   save(); await subir();
@@ -806,6 +817,8 @@ async function ajustarSorteo(s, tipo, pid){
   toast(!faltan ? '✓ Sorteo reajustado. Correo enviado a quien cambia.' : '✓ Sorteo reajustado. Algún correo aún no ha salido: Google lo enviará solo en un rato.');
   return true;
 }
+/* El regalo de este año no se enseña hasta que pase el reparto: podría ser el tuyo */
+function regalosVisibles(s,p){ const h=[...s.historial].filter(deTemporada).sort((a,b)=>b.anio-a.anio)[0], tope=repartoPasado(s)?Infinity:h?h.anio:anioTemporada(); return (p.regalos||[]).filter(r=>r.anio<tope); }
 function editarPersona(id){
   const s=S(VIEW.id), p=s.personas.find(x=>x.id===id), ini={nombre:p.nombre, email:p.email, ideas:p.ideas||'', edad:p.edad, asiste:asisteDe(p,s)};
   modal(`<h3 style="margin:0 0 4px;font-size:20px">Editar persona</h3>
@@ -813,12 +826,12 @@ function editarPersona(id){
     <label>Correo</label><input id="eE" type="email" value="${esc(p.email)}">
     <label>Gustos e ideas de regalo (una por línea)</label><textarea id="eI" style="min-height:140px" placeholder="Novelas de misterio&#10;Plantas&#10;Chocolate negro">${esc(p.ideas||'')}</textarea>
     <p class="note" style="margin:4px 0 0">Le llegarán a quien le toque regalar a ${esc(p.nombre)}.</p>
-    ${registroActualApp(s)?`<label>¿Viene al reparto de ${registroActualApp(s).anio}?</label><select id="eV"><option value="">Sin respuesta</option><option value="si" ${asisteDe(p,s)==='si'?'selected':''}>🙋 Sí, viene</option><option value="no" ${asisteDe(p,s)==='no'?'selected':''}>🚫 No viene</option><option value="nose" ${asisteDe(p,s)==='nose'?'selected':''}>🤔 No lo sabe</option></select>`:''}
+    ${registroActualApp(s)?`<label>¿Viene al reparto de ${soloAnio(registroActualApp(s).anio)}?</label><select id="eV"><option value="">Sin respuesta</option><option value="si" ${asisteDe(p,s)==='si'?'selected':''}>🙋 Sí, viene</option><option value="no" ${asisteDe(p,s)==='no'?'selected':''}>🚫 No viene</option><option value="nose" ${asisteDe(p,s)==='nose'?'selected':''}>🤔 No lo sabe</option></select>`:''}
     <label>Edad (solo si es menor de 16)</label><input id="eA" type="number" inputmode="numeric" min="1" max="17" value="${esc(p.edad||'')}" placeholder="Déjalo vacío si es adulto">
     <label>Cuestionario de gustos (puesto automáticamente)</label>
     <select id="eC"><option value="completo" ${p.cuestionario==='completo'?'selected':''}>👩 Mujer (cuestionario completo)</option><option value="sencillo" ${p.cuestionario==='sencillo'?'selected':''}>👨 Hombre (cuestionario rápido)</option><option value="ninos" ${p.cuestionario==='ninos'?'selected':''}>🧒 Niño/a (cuestionario de niños)</option></select>
     <div class="row2" style="margin-top:8px"><button class="btn small" id="eLink">🔗 Copiar enlace</button><button class="btn small" id="eSend">✉️ Enviárselo</button></div>
-    ${(p.regalos||[]).length?`<p class="note" style="margin:8px 0 0">🎁 Regalos de otros años: ${p.regalos.map(r=>esc(r.anio+': '+r.que)).join(' · ')}</p>`:''}
+    ${regalosVisibles(s,p).length?`<p class="note" style="margin:8px 0 0">🎁 Regalos de otros años: ${regalosVisibles(s,p).map(r=>esc(soloAnio(r.anio)+': '+r.que)).join(' · ')}</p>`:''}
     ${p.respuestas&&p.respuestas.lista&&p.respuestas.lista.length?`<details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 Ver sus respuestas</summary><div class="preview" style="margin-top:8px;font-size:14px">${p.respuestas.lista.map(r=>`<div style="margin-bottom:6px"><span style="color:var(--ink2);font-size:12px">${esc(r.q)}</span><br><b>${esc(r.a)}</b></div>`).join('')}</div></details>`:''}
     <div class="row2" style="margin-top:14px"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn gold" id="eOk">Guardar</button></div>
     <button class="btn block" style="margin-top:10px;color:var(--danger)" id="eDel">🗑️ Quitar del sorteo</button>`);
@@ -826,11 +839,15 @@ function editarPersona(id){
     if($('#eV')){ const v=$('#eV').value, h=registroActualApp(s); if(v!==ini.asiste) p.asistencia = v ? {anio:h.anio, resp:v, f:new Date().toISOString()} : {anio:h.anio, resp:'', f:new Date().toISOString()}; }
     save(); closeModal(); render(); };
   $('#eA').oninput=()=>{ const ed=+$('#eA').value; if(ed && ed<16) $('#eC').value='ninos'; else if($('#eC').value==='ninos') $('#eC').value=tipoPorNombre($('#eN').value); };
-  $('#eC').onchange=()=>{ p.cuestionario=$('#eC').value; save(); };
-  $('#eLink').onclick=()=>copiarEnlace(p);
-  $('#eSend').onclick=async()=>{ const b=$('#eSend'); b.disabled=true; b.textContent='Enviando…'; const ok=await enviarCuestionarioA(s,p); b.disabled=false; b.textContent=ok?'✓ Enviado':'✉️ Enviárselo'; };
+  const usarTipo=()=>{ if($('#eC').value!==p.cuestionario){ ponerTipo(p,$('#eC').value); save(); } };   // al mandar el enlace vale lo elegido; si no, solo al Guardar
+  $('#eLink').onclick=()=>{ usarTipo(); copiarEnlace(p); };
+  $('#eSend').onclick=async()=>{ usarTipo(); const b=$('#eSend'); b.disabled=true; b.textContent='Enviando…'; const ok=await enviarCuestionarioA(s,p); b.disabled=false; b.textContent=ok?'✓ Enviado':'✉️ Enviárselo'; };
   $('#eDel').onclick=async()=>{ closeModal();
-    const h=sorteoVivo(s), dentro=h && (id in dec(h.enc,s.salt));
+    const h=sorteoVivo(s); let dentro=h && (id in dec(h.enc,s.salt));
+    if(dentro && repartoPasado(s)){
+      const r=await tresOpciones('¿Quitar a '+esc(p.nombre)+'?','Está en el sorteo de este año.'+notaPasado(s),'Quitar y reajustar el sorteo','Quitar sin tocar el sorteo');
+      if(!r) return; if(r===2) dentro=false;
+    } else
     if(!await confirmar('¿Quitar a '+esc(p.nombre)+'?', dentro ? 'Está en el sorteo de este año. Al quitarle se reajusta lo mínimo para que nadie se quede sin regalo: <b>reciben un correo nuevo solo las personas que cambian</b> (una o dos).' : 'Si solo no participa este año, mejor apaga su interruptor. Así se conserva su historial.','Quitar',true)) return;
     if(dentro && !await ajustarSorteo(s,'baja',id)) return;
     s.personas=s.personas.filter(x=>x.id!==id); if(s.exclusiones) s.exclusiones=s.exclusiones.filter(e=>e.a!==id && e.b!==id);
@@ -906,9 +923,9 @@ function tReglas(s){
       <b style="font-size:18px">Sorteos anteriores</b>
       <p class="note" style="margin-top:4px">Los resultados se guardan cerrados con llave 🔒: la app los usa para las reglas, pero no los muestra a nadie, ni siquiera a ti.</p>
       ${hist.length? hist.map(h=>{ const n=Object.keys(dec(h.enc,s.salt)).length; const env=Object.values(h.enviados||{}).filter(x=>x===true).length; const lei=Object.keys(h.leidos||{}).length;
-        if(h.estado==='programado') return `<div class="hist"><div class="y">${h.anio}</div><div class="pinfo"><div class="pname">⏰ Programado</div><div class="pmail" style="white-space:normal">Se enviará el ${esc(fechaCorta(h.programado))} a ${n} personas</div></div>
+        if(h.estado==='programado') return `<div class="hist"><div class="y">${soloAnio(h.anio)}</div><div class="pinfo"><div class="pname">⏰ Programado</div><div class="pmail" style="white-space:normal">Se enviará el ${esc(fechaCorta(h.programado))} a ${n} personas</div></div>
           <button class="mini" aria-label="Cancelar" title="Cancelar" onclick="borrarAnio('${h.anio}')">✖️</button></div>`;
-        return `<div class="hist"><div class="y">${h.anio}</div><div class="pinfo"><div class="pname">${n} participantes</div><div class="pmail">${env} de ${n} correos enviados${h.estado==='enviando'&&env<n?' · 📨 Google enviará solo los que faltan':''}</div><div class="pmail">👀 ${lei} de ${n} lo han abierto</div></div>
+        return `<div class="hist"><div class="y">${soloAnio(h.anio)}</div><div class="pinfo"><div class="pname">${n} participantes</div><div class="pmail">${env} de ${n} correos enviados${h.estado==='enviando'&&env<n?' · 📨 Google enviará solo los que faltan':''}</div><div class="pmail">👀 ${lei} de ${n} lo han abierto</div></div>
           <button class="mini" aria-label="Reenviar" title="Reenviar" onclick="reenviar('${h.anio}')">✉️</button><button class="mini" aria-label="Borrar" title="Borrar" onclick="borrarAnio('${h.anio}')">🗑️</button></div>`; }).join('')+`<button class="btn block" style="margin-top:10px" onclick="verResumen('${s.id}')">📊 Ver resumen</button>`
       : `<div class="empty">Aún no hay sorteos guardados. El primero que hagas aparecerá aquí.</div>`}
     </div>`;
@@ -1007,7 +1024,7 @@ async function enviarCuestionarios(){
 function reenviar(anio){
   const s=S(VIEW.id), h=s.historial.find(x=>x.anio==anio), pares=dec(h.enc,s.salt);
   const ids=Object.keys(pares);
-  modal(`<h3 style="margin:0 0 4px;font-size:20px">Reenviar correo · ${anio}</h3>
+  modal(`<h3 style="margin:0 0 4px;font-size:20px">Reenviar correo · ${soloAnio(anio)}</h3>
     <p class="note">Para quien lo haya perdido. Se le vuelve a enviar su resultado sin que tú lo veas.</p>
     ${ids.map((id,i)=>{ const p=s.personas.find(x=>x.id===id); if(!p) return ''; const st=(h.enviados||{})[id];
       const leido=(h.leidos||{})[id];
@@ -1022,8 +1039,10 @@ async function reenviarUno(anio, id){
   catch(e){ b.disabled=false; b.textContent='Reintentar'; toast('No se pudo enviar: '+String(e.message).slice(0,80)); }
 }
 async function borrarAnio(anio){
-  if(!await confirmar('¿Borrar el sorteo de '+anio+'?','Se olvidará quién regaló a quién ese año. Las reglas de repetición ya no lo tendrán en cuenta.','Borrar',true)) return;
-  const s=S(VIEW.id); s.historial=s.historial.filter(x=>x.anio!=anio); save(); render();
+  const s=S(VIEW.id), actual=(registroActualApp(s)||{}).anio==anio;
+  if(!await confirmar('¿Borrar el sorteo de '+soloAnio(anio)+'?',(actual?'<b>Es el sorteo de ahora.</b> Los enlaces que tiene la familia dirán que todavía no hay sorteo. ':'')+'Se olvidará quién regaló a quién ese año. Las reglas de repetición ya no lo tendrán en cuenta.','Borrar',true)) return;
+  if(actual) s.anulado=new Date().toISOString();   // si se vuelve a sortear, los correos avisan de que el anterior no vale
+  s.historial=s.historial.filter(x=>x.anio!=anio); save(); render();
 }
 function menuSorteo(){
   const s=S(VIEW.id);
@@ -1041,13 +1060,27 @@ function menuSorteo(){
 function aLocal(iso){ if(!iso) return ''; const d=new Date(iso), z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes()); }
 function aISO(local){ return local ? new Date(local).toISOString() : ''; }
 function fechaCorta(iso){ return iso ? new Date(iso).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : ''; }
-function registroActualApp(s){ return [...(s.historial||[])].filter(h=>h.estado!=='programado').sort((a,b)=>b.anio-a.anio)[0]||null; }
+/* Dos sorteos del mismo año (Reyes en enero y Navidad en diciembre) se guardan como 2027 y 2027.1; se enseña solo el año */
+const soloAnio = a => Math.floor(+a||0);
+const deTemporada = h => h.creado ? h.creado >= anioTemporada()+'-07-01' : h.anio >= anioTemporada();
+function claveAnio(s, base){ const de=s.historial.filter(deTemporada).map(h=>h.anio); let a=base; if(de.length && Math.max(...de)>=a) a=Math.max(...de); while(s.historial.some(h=>h.anio===a)) a=Math.round(a*10+1)/10; return a; }
+/* ¿Repite el sorteo que ya hay o es otro? {anio, reemplaza} o null si se cancela */
+async function elegirEdicion(s){
+  const base = s.evento.fecha ? +s.evento.fecha.slice(0,4) : new Date().getFullYear();
+  const ya=s.historial.filter(deTemporada).sort((a,b)=>b.anio-a.anio)[0];
+  if(!ya) return {anio:claveAnio(s,base)};
+  const prog=ya.estado==='programado';
+  const r=await tresOpciones(`Ya hay un sorteo de ${soloAnio(ya.anio)}`, prog ? 'Está programado y todavía no se ha enviado. ¿Qué quieres hacer?' : '<b>Si lo repites</b>, se anula el anterior y todos recibirán un correo nuevo con su nuevo amigo invisible. <b>Si es otro sorteo distinto</b> (por ejemplo, Reyes después de Navidad), se guardan los dos, y los enlaces de la familia pasan a enseñar el nuevo.', prog?'Cambiar el programado por este':'Repetir ese sorteo', 'Es otro sorteo distinto');
+  return r===1 ? {anio:ya.anio, reemplaza:ya} : r===2 ? {anio:claveAnio(s,base)} : null;
+}
+/* El último sorteo de esta temporada que ya se ha enviado */
+function registroActualApp(s){ return [...(s.historial||[])].filter(h=>h.estado!=='programado' && deTemporada(h)).sort((a,b)=>b.anio-a.anio)[0]||null; }
 
 /* ---------- Sorteo: ahora o programado ---------- */
 function elegirCuando(anio, n){
   return new Promise(res=>{
     const man=new Date(); man.setDate(man.getDate()+1); man.setHours(20,0,0,0);
-    modal(`<h3 style="margin:0 0 8px;font-size:20px">¿Lanzamos el sorteo ${anio}?</h3>
+    modal(`<h3 style="margin:0 0 8px;font-size:20px">¿Lanzamos el sorteo ${soloAnio(anio)}?</h3>
       <p class="note" style="font-size:15px">Se enviará un correo a cada una de las <b>${n} personas</b>. Tú recibirás el tuyo igual que los demás, y nadie verá los resultados en la app.</p>
       <button class="btn red block" id="cAhora">🎰 ¡Ahora!</button>
       <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #e3dccb"><b>⏰ O prográmalo para más tarde</b>
@@ -1061,25 +1094,26 @@ function elegirCuando(anio, n){
   });
 }
 /* Si ya se había enviado un sorteo de ese año, los correos nuevos avisan de que el anterior no vale */
-function yaEnviado(s, anio){ return s.historial.some(h=>h.anio===anio && h.estado!=='programado') ? {repetido:true} : {}; }
+function yaEnviado(s, reemplaza){ return (reemplaza && (reemplaza.estado!=='programado' || reemplaza.repetido)) || deTemporada({creado:s.anulado||'0'}) ? {repetido:true} : {}; }
 /* Guarda el sorteo en Google. 'si': guardado · 'no': seguro que no · 'nose': sin conexión para saberlo.
    Si no se confirma, se quita de este móvil: así nunca se envía solo más tarde un sorteo que se dio por fallido */
-async function guardarSorteo(s, rec){
-  const antes=[...s.historial], sid=s.id, esta=()=>!!(S(sid)&&S(sid).historial.some(h=>h.id===rec.id));
-  s.historial = s.historial.filter(h=>h.anio!==rec.anio).concat([rec]); save(); await subir();
+async function guardarSorteo(s, rec, reemplaza){
+  const antes=[...s.historial], anulado=s.anulado, sid=s.id, esta=()=>!!(S(sid)&&S(sid).historial.some(h=>h.id===rec.id));
+  s.historial = s.historial.filter(h=>h.anio!==rec.anio && !(reemplaza && h.id===reemplaza.id && h.anio===reemplaza.anio)).concat([rec]); delete s.anulado; save(); await subir();
   if(!pendiente) return esta() ? 'si' : 'no';
   if(esta()) s.historial = antes;
+  if(anulado) s.anulado=anulado;
   save(); await cargarNube();
   return NUBE==='error' ? 'nose' : esta() ? 'si' : 'no';
 }
-async function programarSorteo(s, anio, cuando){
+async function programarSorteo(s, anio, cuando, reemplaza){
   await cargarEstado();
   if(ESTADO && !ESTADO.tareas && !await confirmar('Faltan las tareas automáticas','Para que el sorteo salga solo, activa antes las tareas automáticas en ⚙️ Ajustes. ¿Quieres programarlo igualmente y activarlas después?','Programar igualmente')) return;
   const {pares, cancelado}=await resolverConAviso(s, anio);
   if(cancelado) return;
   if(!pares) return toast(NO_SALE(s));
-  const rec={id:uid(), anio, creado:new Date().toISOString(), enc:enc(pares,s.salt), enviados:{}, estado:'programado', programado:cuando, ...yaEnviado(s,anio)};
-  if(await guardarSorteo(s, rec)!=='si') return toast('⚠️ No se ha podido guardar en la nube. Mira tu conexión y el Historial antes de repetirlo.');
+  const rec={id:uid(), anio, creado:new Date().toISOString(), enc:enc(pares,s.salt), enviados:{}, estado:'programado', programado:cuando, ...yaEnviado(s,reemplaza)};
+  if(await guardarSorteo(s, rec, reemplaza)!=='si') return toast('⚠️ No se ha podido guardar en la nube. Mira tu conexión y el Historial antes de repetirlo.');
   toast('⏰ Sorteo programado para el '+fechaCorta(cuando));
   go({v:'sorteo', id:s.id, tab:'reglas'});
 }
@@ -1110,7 +1144,7 @@ function tOpciones(s){
     <div class="card">
       <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">💬 Preguntas anónimas</b><div class="pmail" style="white-space:normal">Quien regala puede preguntar algo a su amigo invisible sin que sepa quién es. La respuesta le llega por correo.</div></div>
       <label class="switch" style="margin:0"><input type="checkbox" id="oPreg" ${o.preguntas!==false?'checked':''}><span></span></label></div>
-      ${ult && o.preguntas!==false ? `<p class="note">El sorteo de ${ult.anio} ya está hecho. Para que puedan preguntar ya, envía a todos el enlace:</p>
+      ${ult && o.preguntas!==false ? `<p class="note">El sorteo de ${soloAnio(ult.anio)} ya está hecho. Para que puedan preguntar ya, envía a todos el enlace:</p>
         <button class="btn gold block" id="oPregEnv">📨 Enviar el enlace de preguntas a todos</button>
         ${ult.preguntasEnviadas?`<p class="note">✅ Enviado el ${esc(fechaCorta(ult.preguntasEnviadas))}</p>`:''}`:''}
     </div>
@@ -1294,7 +1328,7 @@ async function verResumen(sid){
     <p class="note">Sin parejas: nadie puede ver quién regala a quién.</p>
     ${fila('👥 Participan', act.length)}
     ${fila('📋 Cuestionario rellenado este año', (act.length-pend.length)+' / '+act.length, pend.length?'Faltan: '+pend.map(p=>esc(p.nombre)).join(', '):'¡Todos! 🎉')}
-    ${ult?fila('✉️ Correos del sorteo '+ult.anio, env+' / '+ids.length):''}
+    ${ult?fila('✉️ Correos del sorteo '+soloAnio(ult.anio), env+' / '+ids.length):''}
     ${ult?fila('👀 Lo han abierto', lei+' / '+ids.length, noLei.length?'Sin abrir: '+noLei.map(p=>esc(p.nombre)).join(', '):''):''}
     ${ult?fila('💬 Preguntas anónimas', est?est.preguntas+' ('+est.respondidas+' respondidas)':'…'):''}
     ${ult?fila('🎁 Han apuntado su regalo', apunt+' / '+ids.length):''}
@@ -1380,7 +1414,7 @@ async function pintarEstado(){
   if(!e){ el.innerHTML='⚠️ No se ha podido comprobar. ¿Has actualizado el código de Google?'; return; }
   const vieja = e.version!==VERSION_GOOGLE;
   el.innerHTML = `${vieja?'⚠️ El código de Google es una versión antigua ('+esc(e.version||'?')+'). Actualízalo.<br>':'✅ Código de Google al día ('+esc(e.version)+')<br>'}
-    ${e.tareas?'✅ Tareas automáticas activas':'❌ Tareas automáticas sin activar'}<br>📮 Correos que puedes enviar hoy: <b>${e.restantes}</b>`;
+    ${e.tareas?'✅ Tareas automáticas activas':'❌ Tareas automáticas sin activar'}<br>📮 Correos que puedes enviar hoy: <b>${e.restantes}</b>${e.copia?'<br>💾 Última copia automática: '+esc(fechaCorta(e.copia)):''}<br><span style="font-size:13px;color:var(--ink2)">Entra en el Gmail del sorteo un par de veces al año: Google puede borrar las cuentas que no se usan en dos años.</span>`;
   const b=$('#tareasBtn'); if(b) b.style.display=e.tareas?'none':'block';
 }
 async function activarTareas(){
@@ -1526,18 +1560,31 @@ function meterEn(s, lista){
     s.personas.push({id:uid(),token:randHex(12),cuestionario:tipoPorNombre(x.nombre),nombre:x.nombre,email:x.email,ideas:(x.ideas||'').replace(/\s*[;|]\s*/g,'\n'),activo:true}); n++;
   } return n;
 }
+/* Participan pero no están en el sorteo que ya se ha hecho */
+function fueraDelSorteo(s){ const h=sorteoVivo(s); if(!h || sorteoProgramado(s) || repartoPasado(s)) return []; const ya=dec(h.enc,s.salt); return s.personas.filter(p=>p.activo!==false && !(p.id in ya)); }
+async function trasImportar(sids){
+  for(const sid of sids){ const s=S(sid); if(!s) continue;
+    if(sorteoProgramado(s)){ await rehacerProgramado(s); continue; }
+    if(fueraDelSorteo(s).length) await meterEnSorteo(sid);
+  }
+}
+async function meterEnSorteo(sid){
+  const s=S(sid), f=fueraDelSorteo(s); if(!f.length) return;
+  const r=await tresOpciones(`${esc(s.nombre)}: el sorteo ya está hecho`, `No están en el sorteo: <b>${f.map(p=>esc(p.nombre)).join(', ')}</b>. Si los añades, reciben su correo y también lo recibe quien pase a regalarles a ellos. A los demás no les cambia nada.`, 'Añadir al sorteo', 'Solo para próximos años');
+  if(r===1) await ajustarSorteo(s,'alta',f.map(p=>p.id));
+}
 function procesarImport(lista){
-  if(importTarget){ const n=meterEn(S(importTarget),lista); save(); render(); toast(`${n} personas importadas o actualizadas 🎄`); const si=S(importTarget); if(sorteoProgramado(si)) rehacerProgramado(si); return; }
+  if(importTarget){ const n=meterEn(S(importTarget),lista); save(); render(); toast(`${n} personas importadas o actualizadas 🎄`); trasImportar([importTarget]); return; }
   if(lista.some(x=>x.grupo)){
     const res=[];
     for(const g of [...new Set(lista.map(x=>x.grupo||'Sin grupo'))]){
       let s=DB.sorteos.find(x=>x.nombre.toLowerCase()===g.toLowerCase()); if(!s){ s=nuevoSorteo(g); DB.sorteos.push(s); }
       res.push(`${esc(s.nombre)}: ${meterEn(s, lista.filter(x=>(x.grupo||'Sin grupo')===g))}`);
     }
-    save(); render(); return modal(`<h3 style="margin:0 0 8px">Importado ✓</h3><p class="note" style="font-size:15px">${res.join('<br>')}</p><button class="btn gold block" onclick="closeModal()">Genial</button>`);
+    save(); render(); return modal(`<h3 style="margin:0 0 8px">Importado ✓</h3><p class="note" style="font-size:15px">${res.join('<br>')}</p><button class="btn gold block" id="impOk">Genial</button>`), $('#impOk').onclick=()=>{ closeModal(); trasImportar(DB.sorteos.map(x=>x.id)); };
   }
   modal(`<h3 style="margin:0 0 6px;font-size:20px">He encontrado ${lista.length} personas</h3><p class="note">¿A qué sorteo las añado?</p>
-    ${DB.sorteos.map(s=>`<button class="btn block" style="margin-top:8px" onclick="closeModal();toast(meterEn(S('${s.id}'),window._imp)+' personas importadas o actualizadas 🎄');save();render()">${esc(s.nombre)}</button>`).join('')}
+    ${DB.sorteos.map(s=>`<button class="btn block" style="margin-top:8px" onclick="closeModal();toast(meterEn(S('${s.id}'),window._imp)+' personas importadas o actualizadas 🎄');save();render();trasImportar(['${s.id}'])">${esc(s.nombre)}</button>`).join('')}
     <button class="btn block ghost" style="margin-top:12px;color:var(--ink2);border-color:#d6cdb8" onclick="closeModal()">Cancelar</button>`);
   window._imp=lista;
 }
@@ -1618,31 +1665,36 @@ async function empezarSorteo(id, simulacion=false){
     toast('Leyendo los datos de la nube…'); await cargarNube();   // siempre: puede haberlo hecho ya otro móvil
     if(!nubeCargada || NUBE==='error') return toast('No hay conexión con la nube. Revisa internet e inténtalo de nuevo.');
   }
-  const anio = s.evento.fecha ? +s.evento.fecha.slice(0,4) : new Date().getFullYear();
+  let anio = s.evento.fecha ? +s.evento.fecha.slice(0,4) : new Date().getFullYear(), reemplaza;
   if(!simulacion){
-    if(s.historial.some(h=>h.anio===anio) && !await confirmar(`Ya hay un sorteo de ${anio}`,`Si lo repites, se anula el anterior y todos recibirán un correo nuevo con su nuevo amigo invisible. Avisa a la familia de que el primero ya no vale.`,'Repetir sorteo',true)) return;
+    if(repartoPasado(s)){
+      if(await confirmar('La fecha del reparto ya ha pasado', `Pone <b>${esc(fechaTexto(s.evento))}</b>, y es la que saldría en los correos. Pon la nueva (o bórrala si aún no se sabe) y vuelve a hacer el sorteo.`,'Cambiar la fecha')) go({v:'sorteo', id:s.id, tab:'mensaje'});
+      return;
+    }
+    const ed=await elegirEdicion(s); if(!ed) return;
+    anio=ed.anio; reemplaza=ed.reemplaza;
     if(!s.evento.fecha || !s.evento.lugar){
       if(!await confirmar('Faltan datos del reparto', `No has puesto ${!s.evento.fecha?'el día':''}${!s.evento.fecha&&!s.evento.lugar?' ni ':''}${!s.evento.lugar?'el lugar':''}. En el correo aparecerá “por decidir”. ¿Seguimos?`,'Seguir')) return;
     }
     const cuando = await elegirCuando(anio, activos.length);
     if(!cuando) return;
-    if(cuando!=='ahora') return programarSorteo(s, anio, cuando);
+    if(cuando!=='ahora') return programarSorteo(s, anio, cuando, reemplaza);
     if(conectado()){ try{ ESTADO=await llamar('estado'); }catch(e){} }
     if(ESTADO && ESTADO.restantes<activos.length && !await confirmar('Faltan correos por hoy',`Google solo deja enviar <b>${ESTADO.restantes}</b> correos más hoy y el sorteo necesita <b>${activos.length}</b>. Los que no salgan los enviará Google solo mañana. Mejor: programa el sorteo para mañana.`,'Enviar igualmente')) return;
   }
   const {pares, cancelado}=await resolverConAviso(s, anio, simulacion);
   if(cancelado) return;
   if(!pares) return toast(NO_SALE(s));
-  correr(s, anio, pares, simulacion);
+  correr(s, anio, pares, simulacion, reemplaza);
 }
 
 /* Salir de la pantalla del sorteo sin dejarla en el camino de la flecha de volver */
 function salirSorteo(id, tab){ VIEW={v:'sorteo', id, tab}; history.replaceState(VIEW,''); render(); window.scrollTo(0,0); }
-async function correr(s, anio, pares, simulacion){
+async function correr(s, anio, pares, simulacion, reemplaza){
   busy=true; VIEW={v:'run', id:s.id}; history.replaceState(VIEW,''); aplicarTema(temaDe(s)); const TT=TEMA_APP[temaDe(s)]; $('.fab')?.remove(); window.scrollTo(0,0);
   const ids=Object.keys(pares);
   app.innerHTML = `${decoHTML(temaDe(s))}
-    <h1 style="font-size:34px">${esc(s.nombre)} ${anio}</h1>
+    <h1 style="font-size:34px">${esc(s.nombre)} ${soloAnio(anio)}</h1>
     <p class="sub" id="runSub">${simulacion?'🧪 Modo prueba: no se envía ni se guarda nada':'Preparando las cartas…'}</p>
     <div class="bombo-wrap spinning" id="bw">${bomboSVG(Math.min(ids.length,22), temaDe(s))}</div>
     <div class="status" id="st">${TT.mezcla}</div>
@@ -1652,12 +1704,12 @@ async function correr(s, anio, pares, simulacion){
   let rec=null;
   if(!simulacion){
     // 'enviando': si el móvil se corta antes de avisar a Google, Google lo termina solo en sus tareas
-    rec={id:uid(), anio, creado:new Date().toISOString(), enc:enc(pares,s.salt), enviados:{}, estado:'enviando', ...yaEnviado(s,anio)};
-    const g=await guardarSorteo(s, rec);
+    rec={id:uid(), anio, creado:new Date().toISOString(), enc:enc(pares,s.salt), enviados:{}, estado:'enviando', ...yaEnviado(s,reemplaza)};
+    const g=await guardarSorteo(s, rec, reemplaza);
     if(g!=='si'){
       $('#bw').classList.remove('spinning'); busy=false;
       $('#st').textContent='⚠️ Sin conexión con la nube'; $('#runSub').textContent='';
-      $('#fin').innerHTML=`<div class="warn">${g==='no'?'No se ha guardado el sorteo ni se ha enviado nada. Revisa la conexión y vuelve a hacerlo.':'Se ha cortado la conexión y no se sabe si el sorteo llegó a guardarse. <b>Cuando vuelva internet, mira el Historial</b>: si aparece el de '+anio+', está hecho y se envía solo. Si no aparece, no se ha enviado nada y puedes hacerlo otra vez.'}</div><button class="btn block" onclick="salirSorteo('${s.id}','reglas')">Volver</button>`;
+      $('#fin').innerHTML=`<div class="warn">${g==='no'?'No se ha guardado el sorteo ni se ha enviado nada. Revisa la conexión y vuelve a hacerlo.':'Se ha cortado la conexión y no se sabe si el sorteo llegó a guardarse. <b>Cuando vuelva internet, mira el Historial</b>: si aparece el de '+soloAnio(anio)+', está hecho y se envía solo. Si no aparece, no se ha enviado nada y puedes hacerlo otra vez.'}</div><button class="btn block" onclick="salirSorteo('${s.id}','reglas')">Volver</button>`;
       return;
     }
     rec=s.historial.find(h=>h.id===rec.id);

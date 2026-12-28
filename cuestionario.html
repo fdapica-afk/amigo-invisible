@@ -60,13 +60,24 @@ async function inicio(){
   catch(e){ return /no válido/i.test(e.message) ? noValido() : (app.innerHTML='<h1>Amigo invisible</h1><div class="card">No se ha podido cargar. Revisa tu conexión y vuelve a abrir el enlace.</div>'); }
   document.body.className = (D.tema==='cumple'?'invierno':D.tema) || 'navidad';
   tipo = D.tipo; raw = D.raw || {}; ideas = D.ideas || '';
+  recuperarBorrador();
   if(!tipo || !D.cuestionarios[tipo]){ app.innerHTML='<h1>¡Hola, '+esc(D.nombre)+'!</h1><div class="card">Tu cuestionario todavía no está preparado. Avisa a quien organiza el sorteo.</div>'; return; }
   formulario();
 }
+/* Borrador: lo que se va escribiendo se guarda en este móvil hasta que se pulsa Guardar */
+const BORRADOR='amigoGustos.'+TOKEN; let base='', recuperado=false;
+function recuperarBorrador(){
+  base=JSON.stringify([tipo,raw,ideas]);
+  try{ const b=JSON.parse(localStorage.getItem(BORRADOR)||'null'); if(!b) return;
+    if(b.base===base && Date.now()-b.f<60*86400000){ raw=b.raw; ideas=b.ideas; recuperado=true; } else localStorage.removeItem(BORRADOR);   // ya se guardó desde otro sitio
+  }catch(e){}
+}
+function guardarBorrador(){ const x=recoger(); try{ localStorage.setItem(BORRADOR, JSON.stringify({base, raw:x.r, ideas:typeof x.ideasTxt==='string'?x.ideasTxt:ideas, f:Date.now()})); }catch(e){} }
 function formulario(){
   const C = D.cuestionarios[tipo], ninos = tipo==='ninos';
   let h='<h1>¡Hola, '+esc(D.nombre)+'!</h1><p class="sub">'+(ninos?'Cuéntanos qué te gusta para que tu amigo invisible acierte. Si lo necesitas, pide ayuda a un adulto. 😊':'Responde lo que quieras: nada es obligatorio. Lo que pongas le llegará a quien te regale, y nadie sabrá quién es. 🤫')+'</p>';
   if(D.anterior) h+='<div class="banner">📅 Estas son tus respuestas de '+D.anterior+'. Revísalas, cambia lo que haya cambiado y pulsa Guardar.</div>';
+  if(recuperado) h+='<div class="banner">✏️ Hemos recuperado lo que dejaste a medias. Pulsa Guardar cuando termines.</div>';
   C.secciones.forEach(s=>{
     h+='<div class="card"><h2>'+esc(s.t)+'</h2>';
     (s.p||[]).forEach(q=>{
@@ -93,9 +104,11 @@ function formulario(){
     const b=e.target.closest('.chip'); if(!b) return;
     if(g.dataset.tipo==='uno'){ const was=b.classList.contains('on'); g.querySelectorAll('.chip').forEach(x=>x.classList.remove('on')); if(!was) b.classList.add('on'); }
     else b.classList.toggle('on');
+    guardarBorrador();
   }));
+  document.querySelectorAll('input[data-id],textarea[data-id]').forEach(e=>e.addEventListener('input',guardarBorrador));
 }
-async function guardar(){
+function recoger(){
   const C = D.cuestionarios[tipo], r={}, lista=[]; let ideasTxt;
   C.secciones.forEach(s=>(s.p||[]).forEach(q=>{
     let v;
@@ -105,10 +118,15 @@ async function guardar(){
     else { v=(document.querySelector('[data-id="'+q.id+'"]').value||'').trim()||null; }
     if(v){ r[q.id]=v; lista.push({q:q.q, a:Array.isArray(v)?v.join(', '):v}); }
   }));
+  return {r, lista, ideasTxt};
+}
+async function guardar(){
+  const {r, lista, ideasTxt}=recoger();
   const b=document.getElementById('save'); b.disabled=true; b.textContent='Guardando…';
   try{
     await llamar({accion:'responder', t:TOKEN, raw:r, lista:lista, ideas:ideasTxt});
     raw=r; if(typeof ideasTxt==='string') ideas=ideasTxt; D.anterior=null;
+    recuperado=false; base=JSON.stringify([tipo,raw,ideas]); try{ localStorage.removeItem(BORRADOR); }catch(e){}
     app.innerHTML='<div class="done"><div class="big">'+({reyes:'👑',invierno:'❄️'}[D.tema]||'✨')+'</div><h1>¡Gracias, '+esc(D.nombre)+'!</h1><p class="sub">Tus gustos se han guardado. Tu amigo invisible los recibirá.</p><button class="pick" onclick="formulario()">✏️ Cambiar mis respuestas</button></div>';
     window.scrollTo(0,0); fiesta();
   }catch(e){ b.disabled=false; b.textContent='🎁 Guardar mis gustos'; aviso('No se pudo guardar. Revisa tu conexión e inténtalo otra vez.'); }
