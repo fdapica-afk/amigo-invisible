@@ -221,7 +221,7 @@ const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
 const VERSION_GOOGLE = '3.10';
-const VERSION_APP = '3.17';   // súbela en cada actualización y también en version.json
+const VERSION_APP = '3.18';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -2002,7 +2002,15 @@ async function actualizarGoogle(b){
     const r=await llamar('actualizarCodigo',{version:VERSION_GOOGLE});
     if(!r.instalada) throw new Error('Primero hay que pegar una vez el código nuevo en Google');
     await cargarEstado(); toast('✅ Google está al día ('+r.instalada+')'); if(VIEW.v==='home') render(); else pintarEstado();
-  }catch(e){ b.disabled=false; b.textContent=t; toast('⚠️ '+(/fetch|network|load/i.test(e.message)?'Sin conexión. Inténtalo otra vez.':String(e.message).slice(0,140))); }
+  }catch(e){ b.disabled=false; b.textContent=t; const m=String(e.message);
+    // el aviso de permiso de Google también lleva la palabra "fetch": sin conexión es solo el fallo del navegador (TypeError)
+    if(/external_request|permis|autoriz|authoriz/i.test(m)) return modal(`<h3 style="margin:0 0 8px;font-size:20px">Falta aceptar un permiso en Google</h3>
+      <p class="note" style="font-size:15px">Google aún no deja que el código se conecte a GitHub. Se arregla una sola vez, sin pegar nada:</p>
+      <ol class="steps"><li>Abre Google con el <b>Gmail del sorteo</b> (mejor en una ventana de incógnito) y entra en el proyecto.</li><li>Arriba, elige <b>darPermisos</b> y pulsa <b>▶ Ejecutar</b>.</li><li>Acepta y, si salen casillas, <b>márcalas todas</b>.</li><li>Vuelve aquí y pulsa otra vez el botón.</li></ol>
+      <a class="btn gold block" style="text-decoration:none;text-align:center" href="https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fscript.google.com%2Fhome" target="_blank" rel="noopener">🔗 Abrir Google</a>
+      <button class="btn block" style="margin-top:8px" onclick="closeModal()">Cerrar</button>
+      <p class="note" style="font-size:12px;overflow-wrap:anywhere">Google dice: ${esc(m.slice(0,220))}</p>`);
+    toast('⚠️ '+(e instanceof TypeError?'Sin conexión. Inténtalo otra vez.':m.slice(0,140))); }
 }
 async function copiarYAbrirGoogle(b){
   await copiarCodigo(b);
