@@ -14,7 +14,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.8';
+const VERSION = '3.9';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -46,6 +46,8 @@ const PUBLICAS = {
   contestar:    p => contestar(p.k, p.q, p.texto),
   regalo:       p => guardarRegalo(p.k, p.que),
   asistencia:   p => guardarAsistencia(p.k, p.r),
+  juego:        p => datosJuego(p.k),
+  adivinar:     p => adivinar(p.k, p.quien),
   votacion:     p => datosVotacion(p.t),
   votar:        p => { guardarVoto(p.t, p.voto || {}); return datosVotacion(p.t); },
 };
@@ -67,6 +69,7 @@ function atender(p) {
       case 'prueba':            return correoPrueba(p.to, p.sid);
       case 'activarPreguntas':  return activarPreguntas(p.sid);
       case 'encuestaRegalo':    return encuestaRegalo(p.sid);
+      case 'enviarAdivinar':    return enviarAdivinar(p.sid);
       case 'preguntarAsistencia': return preguntarAsistencia(p.sid);
       case 'enviarVotacion':    return enviarVotacion(p.sid);
       case 'plantillas':        return { ok: true, efectivos: cuestionarios(leer()), defecto: CUESTIONARIOS };
@@ -185,6 +188,7 @@ function mezclar(actual, nuevo) {
       const ha = (sa.historial || []).find(x => (h.id && x.id === h.id) || (!h.id && x.anio === h.anio && x.enc === h.enc));
       if (!ha) return;
       if (h.estado === 'programado' && ha.estado !== 'programado') { Object.keys(h).forEach(k => { delete h[k]; }); Object.assign(h, ha); return; }   // ya ha empezado a enviarse
+      if (ha.adivina) h.adivina = ha.adivina;   // cuándo empezó el juego de adivinar: lo apunta Google
       if (ha.enc !== h.enc) return;   // la app ha reajustado el sorteo (altas/bajas): manda lo de la app
       h.enviados = Object.assign({}, h.enviados || {}, ha.enviados || {});
       h.leidos = Object.assign({}, h.leidos || {}, ha.leidos || {});
@@ -420,6 +424,7 @@ function masivo(tipo, sid, extra, personas, enviarA) {
 const REANUDAR = {
   cuestionarios: r => enviarCuestionarios(r.sid, r.extra), preguntas: r => activarPreguntas(r.sid),
   asistencia: r => preguntarAsistencia(r.sid), votacion: r => enviarVotacion(r.sid), regalo: r => encuestaRegalo(r.sid),
+  adivinar: r => enviarAdivinar(r.sid),
 };
 function reanudarMasivos() {
   const props = PROPS(), todo = props.getProperties();
@@ -661,6 +666,7 @@ function datosAmigo(k) {
     pistas: a ? pistas(a, h.anio) : { ideas: [], resumen: [] },
     rasca: op.rasca, preguntasActivas: op.preguntas, preguntas: preguntas, recibidas: recibidas, maxPreguntas: MAX_PREGUNTAS,
     regalo: regalo ? regalo.que : '',
+    juego: juegoAbierto(s, h) && juegoEmpezado(h),
     asistencia: asisteEsteAnio(p, h.anio), amigoAsiste: a ? asisteEsteAnio(a, h.anio) : '',
   });
 }
@@ -854,6 +860,81 @@ function encuestaRegalo(sid) {
   return res;
 }
 
+/* ---------- 🕵️ "¿Quién te ha regalado?" ----------
+   Solo se puede jugar cuando el reparto ya ha pasado, y con un único intento (con más se sacaría por descarte).
+   Lo que elige cada uno se guarda aparte, fuera de los datos de la app. A la app solo le llegan números, y los
+   aciertos no se dicen hasta que el juego acaba: viéndolos subir uno a uno se sabría quién ha acertado. */
+const DIAS_JUEGO = 7;
+const claveJuego = (s, h, pid) => 'adv_' + (h.id || s.id + '_' + h.anio) + '_' + pid;
+const leerJugada = (s, h, pid) => { try { return JSON.parse(PROPS().getProperty(claveJuego(s, h, pid)) || 'null'); } catch (e) { return null; } };
+const juegoEmpezado = h => !!(h.adivina && h.adivina.f);
+const finJuego = h => Date.parse(h.adivina.f) + DIAS_JUEGO * 24 * 3600 * 1000;
+/* El reparto ha pasado, y es el de este sorteo (no una fecha antigua que se quedó puesta al sortear de nuevo) */
+function repartoHecho(s, h) { return repartoPasado(s) && !(h.creado && Date.parse(s.evento.fecha + 'T23:59:59') < Date.parse(h.creado)); }
+function juegoAbierto(s, h) { return !!(s.adivinar && s.adivinar.activo) && repartoHecho(s, h); }
+function cuandoAdivinar(s) {
+  const f = s.evento && s.evento.fecha; if (!f) return 0;
+  const d = new Date(f + 'T' + ((s.adivinar || {}).hora || '12:00') + ':00'); d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function recuentoJuego(s, h) {
+  const todos = participantes(s, h), jugadas = todos.map(p => leerJugada(s, h, p.id)).filter(Boolean);
+  const fin = Date.now() >= finJuego(h) || jugadas.length >= todos.length;
+  const r = { total: todos.length, jugadas: jugadas.length, terminado: fin, fin: new Date(finJuego(h)).toISOString() };
+  if (fin) r.aciertos = jugadas.filter(j => j.ok).length;
+  return r;
+}
+function datosJuego(k) {
+  const d = leer(), r = porSecreto(d, k);
+  if (!r) return { ok: false, error: 'Enlace no válido' };
+  const s = r.s, p = r.p, h = registroActual(s), base = { ok: true, nombre: p.nombre, sorteo: s.nombre, tema: opciones(s).tema };
+  if (!h || !juegoAbierto(s, h) || !juegoEmpezado(h) || !participantes(s, h).some(x => x.id === p.id)) return Object.assign(base, { cerrado: true });
+  const j = leerJugada(s, h, p.id), pares = dec(h.enc, s.salt);
+  return Object.assign(base, recuentoJuego(s, h), {
+    anio: soloAnio(h.anio), jugado: !!j, acierto: !!(j && j.ok), elegido: j ? j.nombre : '',
+    // Salen todos los del sorteo menos uno mismo, por orden alfabético: la lista no da ninguna pista
+    personas: j ? [] : s.personas.filter(x => x.id !== p.id && x.id in pares).map(x => ({ id: x.id, nombre: x.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+  });
+}
+function adivinar(k, quien) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);   // dos pulsaciones a la vez no cuentan como dos intentos
+  try {
+    const d = leer(), r = porSecreto(d, k); if (!r) throw new Error('Enlace no válido');
+    const s = r.s, p = r.p, h = registroActual(s);
+    if (!h || !juegoAbierto(s, h) || !juegoEmpezado(h) || !participantes(s, h).some(x => x.id === p.id)) throw new Error('El juego no está abierto');
+    if (!leerJugada(s, h, p.id)) {
+      if (recuentoJuego(s, h).terminado) throw new Error('El juego ya ha terminado');
+      const pares = dec(h.enc, s.salt), x = s.personas.find(y => y.id === quien);
+      if (!x || x.id === p.id || !(x.id in pares)) throw new Error('Elige a una persona de la lista');
+      PROPS().setProperty(claveJuego(s, h, p.id), JSON.stringify({ nombre: x.nombre, ok: pares[x.id] === p.id }));
+    }
+  } finally { lock.releaseLock(); }
+  return datosJuego(k);
+}
+/* Envía el enlace a quien todavía no ha jugado (la segunda vez sirve de recordatorio) */
+function enviarAdivinar(sid) {
+  const d = leer(), s = buscarSorteo(d, sid), h = s && registroActual(s);
+  if (!h) throw new Error('Todavía no hay sorteo');
+  if (!s.adivinar || !s.adivinar.activo) throw new Error('El juego está desactivado');
+  if (!juegoAbierto(s, h)) throw new Error('Solo se puede enviar cuando haya pasado el día del reparto');
+  if (juegoEmpezado(h) && recuentoJuego(s, h).terminado) throw new Error('El juego ya ha terminado');
+  if (!juegoEmpezado(h)) {
+    h.adivina = { f: ahoraISO() };
+    conDatos(dd => { const hh = registroActual(buscarSorteo(dd, sid)); if (hh && !juegoEmpezado(hh)) hh.adivina = h.adivina; });
+  }
+  const t = tema(s), hasta = fechaTexto({ fecha: Utilities.formatDate(new Date(finJuego(h)), Session.getScriptTimeZone(), 'yyyy-MM-dd') });
+  const res = masivo('adivinar', sid, null, participantes(s, h).filter(p => !leerJugada(s, h, p.id)), p => {
+    const url = enlacePagina(d, 'amigo.html', { k: secretoDe(s.id, p.id), m: 'adivinar' });
+    correo(p.email, '🕵️ ¿Quién te ha regalado? · ' + s.nombre,
+      'Hola ' + p.nombre + ', ¿sabes quién ha sido tu amigo invisible? Tienes un solo intento para adivinarlo: ' + url,
+      marco(t, '🕵️ ¿Quién te ha regalado?', esc(s.nombre), '¡Hola <b>' + esc(p.nombre) + '</b>! ' + t.emoji + '<br><br>¿Sabes quién ha sido tu amigo invisible?<br><br>Elige un nombre y te diremos si has acertado. Piénsalo bien: <b>solo tienes un intento</b>.<br><br>' + boton(t, url, '🕵️ Adivinar') +
+        '<br><br><span style="font-size:13px;color:#7a6a5a">Puedes jugar hasta el ' + esc(hasta) + '. Al final verás en la misma página cuántos han acertado, sin nombres.</span>'));
+  });
+  if (!res.pendientes) conDatos(dd => { const hh = registroActual(buscarSorteo(dd, sid)); if (hh && hh.adivina) hh.adivina.hecho = ahoraISO(); });
+  return res;
+}
+
 /* ============================================================
    TAREAS AUTOMÁTICAS (cada 15 minutos)
    ============================================================ */
@@ -909,6 +990,9 @@ function hacerTareas() {
     // 4) "¿Qué regalaste?"
     const er = s.encuestaRegalo;
     if (er && er.fecha && !er.hecho && Date.parse(er.fecha) <= ahora) { try { encuestaRegalo(s.id); } catch (e) {} }
+    // 5) "¿Quién te ha regalado?": al día siguiente del reparto. Si se activa cuando esa hora ya ha pasado, no sale solo
+    const ad = s.adivinar, ha = registroActual(s), cuando = cuandoAdivinar(s);
+    if (ad && ad.activo && ha && !(ha.adivina && ha.adivina.hecho) && cuando && cuando <= ahora && cuando > ahora - 3 * 24 * 3600 * 1000 && cuando > Date.parse(ad.desde || 0)) { try { enviarAdivinar(s.id); } catch (e) {} }
   });
   try { reanudarMasivos(); } catch (e) {}
   limpiarEnviados(false);
@@ -935,7 +1019,7 @@ function estadisticas(sid) {
   if (!h) return { ok: true, preguntas: 0, respondidas: 0 };
   let preguntas = 0, respondidas = 0;
   Object.keys(dec(h.enc, s.salt)).forEach(gid => idsPreguntas('qg_' + gid + '_' + h.anio).forEach(id => { const q = leerPregunta(id); if (q) { preguntas++; if (q.resp) respondidas++; } }));
-  return { ok: true, preguntas: preguntas, respondidas: respondidas };
+  return { ok: true, preguntas: preguntas, respondidas: respondidas, juego: juegoEmpezado(h) ? recuentoJuego(s, h) : null };
 }
 
 /* ---------- Enlaces antiguos del cuestionario (script.google.com/...?t=) ---------- */
