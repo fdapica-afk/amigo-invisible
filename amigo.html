@@ -75,14 +75,36 @@ async function inicio(){
   }catch(e){ return noValido(/no válido/i.test(e.message)?null:'No se ha podido cargar. Revisa tu conexión y vuelve a abrir el enlace.'); }
   tema(D.tema);
   if(D.sinSorteo || !D.amigo) return noValido('Todavía no se ha hecho el sorteo. ¡Un poco de paciencia!');
-  if(M==='ok'){ llamar({accion:'revelar',k:K}).catch(()=>{}); D.revelado=true; return contenido('¡Gracias por confirmarlo! ✅'); }
   if(M==='vienes'){
-    if(['si','no','nose'].includes(R)){ try{ await llamar({accion:'asistencia',k:K,r:R}); D.asistencia=R; }catch(e){} }
-    return contenido(R==='si'?'¡Genial, apuntado que vienes! 🙋':R==='no'?'Apuntado que no puedes ir. ¡Gracias por avisar!':R==='nose'?'Apuntado. Cuando lo sepas, cámbialo aquí abajo.':'');
+    let msg='';
+    if(['si','no','nose'].includes(R)){
+      try{ await llamar({accion:'asistencia',k:K,r:R}); D.asistencia=R; msg=GRACIAS[R];
+        const u=new URL(location.href); u.searchParams.delete('r'); history.replaceState(null,'',u);   // al recargar no se vuelve a mandar la respuesta del correo
+      }catch(e){ msg='No se ha podido apuntar. Pulsa otra vez tu respuesta aquí abajo.'; }
+    }
+    return vistaVienes(msg);
   }
-  if(M==='preguntar' || M==='regalo') return contenido();
-  vistaRasca(); return;   // se rasca cada vez que se entra
+  // Se rasca cada vez que se entra. Solo si está desactivado (el nombre ya va en el correo) se pasa directo
+  if(D.rasca===false && ['ok','preguntar','regalo'].includes(M)) return contenido(M==='ok'?'¡Gracias por confirmarlo! ✅':'');
   vistaRasca();
+}
+
+/* ---------- ¿Vienes al reparto? (sin enseñar el nombre: para verlo hay que rascar) ---------- */
+const GRACIAS={si:'¡Genial, apuntado que vienes! 🙋', no:'Apuntado que no puedes ir. ¡Gracias por avisar!', nose:'Apuntado. Cuando lo sepas, cámbialo aquí abajo.'};
+const tarjetaReparto=()=>`<div class="card"><h2>📅 El reparto</h2><div class="evento"><div>📅 <b>${esc(D.evento.fecha)}</b></div><div>📍 <b>${esc(D.evento.lugar)}</b></div><div>💶 Presupuesto: <b>${esc(D.evento.presupuesto)}</b></div></div></div>`;
+const tarjetaVienes=()=>{ const op=(v,l)=>`<button class="btn ${D.asistencia===v?'':'sec'}" data-as="${v}" style="margin-top:6px">${l}</button>`;
+  return `<div class="card" id="vienes"><h2>🙋 ¿Vienes al reparto?</h2>${op('si','🙋 Sí, voy')}${op('no','😔 No puedo ir')}${op('nose','🤔 Aún no lo sé')}
+    <p class="nota">Si no puedes ir, quien te regala lo sabrá para organizarse (sin que tú sepas quién es).</p></div>`; };
+/* Al responder solo cambian los botones: no se borra lo que se esté escribiendo en la página */
+function engancharVienes(){
+  document.querySelectorAll('[data-as]').forEach(b=>b.onclick=async()=>{ const v=b.dataset.as; b.disabled=true;
+    try{ await llamar({accion:'asistencia',k:K,r:v}); D.asistencia=v; aviso(v==='si'?'¡Apuntado que vienes! 🙋':v==='no'?'Apuntado que no puedes ir':'Apuntado'); document.getElementById('vienes').outerHTML=tarjetaVienes(); engancharVienes(); const m=document.getElementById('msgVienes'); if(m) m.textContent=GRACIAS[v]; }
+    catch(e){ b.disabled=false; aviso(e.message||'No se pudo guardar'); } });
+}
+function vistaVienes(msg){
+  app.innerHTML=`<h1>¡Hola, ${esc(D.nombre)}!</h1><p class="sub">${EMO[D.tema]||'🎁'} ${esc(D.sorteo)} ${D.anio}<br><b id="msgVienes">${esc(msg)}</b></p>${tarjetaVienes()}${tarjetaReparto()}
+    <button class="btn" id="verAmigo">🎁 Ver a mi amigo invisible</button>`;
+  engancharVienes(); document.getElementById('verAmigo').onclick=()=>{ vistaRasca(); scrollTo(0,0); };
 }
 
 /* ---------- Rasca y descubre ---------- */
@@ -126,11 +148,9 @@ function contenido(msg){
   const P=D.pistas||{ideas:[],resumen:[]};
   let h = `<h1>${EMO[D.tema]||'🎁'} ${esc(D.sorteo)} ${D.anio}</h1>
     <div class="card" style="text-align:center"><div class="nota">${msg?esc(msg)+'<br>':''}${esc(D.nombre)}, te ha tocado regalar a…</div><div class="grande">${esc(D.amigo)}</div></div>
-    <div class="card"><h2>📅 El reparto</h2><div class="evento"><div>📅 <b>${esc(D.evento.fecha)}</b></div><div>📍 <b>${esc(D.evento.lugar)}</b></div><div>💶 Presupuesto: <b>${esc(D.evento.presupuesto)}</b></div></div></div>`;
+    ${tarjetaReparto()}`;
   if(D.amigoAsiste==='no') h += `<div class="card" style="border-top-color:#a33a3a">ℹ️ <b>${esc(D.amigo)}</b> ha dicho que <b>no podrá ir al reparto</b>. Organízate para hacerle llegar el regalo.</div>`;
-  const op=(v,l)=>`<button class="btn ${D.asistencia===v?'':'sec'}" data-as="${v}" style="margin-top:6px">${l}</button>`;
-  h += `<div class="card" id="vienes"><h2>🙋 ¿Vienes al reparto?</h2>${op('si','🙋 Sí, voy')}${op('no','😔 No puedo ir')}${op('nose','🤔 Aún no lo sé')}
-    <p class="nota">Si no puedes ir, quien te regala lo sabrá para organizarse (sin que tú sepas quién es).</p></div>`;
+  h += tarjetaVienes();
   h += `<div class="card"><h2>💡 Sus gustos</h2>${!P.ideas.length&&!P.resumen.length?'<p class="nota">Todavía no ha contado nada. ¡Prueba a preguntarle! 👇</p>':''}
     ${P.ideas.length?'<div class="ideas">'+P.ideas.map(i=>'🎁 '+enlazar(i)).join('<br>')+'</div>':''}
     ${P.resumen.length?'<div class="res">'+P.resumen.map(r=>'<div><span>'+esc(r.q)+'</span><b>'+enlazar(r.a)+'</b></div>').join('')+'</div>':''}</div>`;
@@ -151,17 +171,16 @@ function contenido(msg){
     <p class="nota">Después del reparto, apunta qué le regalaste a ${esc(D.amigo)}. Otro año, quien le toque lo sabrá para no repetirlo. No se guarda quién lo regaló.</p>
     <input id="tr" maxlength="300" value="${esc(D.regalo||'')}" placeholder="Un set de LEGO de coches">
     <button class="btn sec" id="br">${D.regalo?'Cambiar':'Guardar'}</button></div>`;
-  app.innerHTML=h;
+  // lo que esté a medio escribir se conserva al volver a pintar la página
+  const escrito=[...document.querySelectorAll('#tq,#tr,[data-q]')].map(e=>[e.id?'#'+e.id:'[data-q="'+e.dataset.q+'"]', e.value]);
+  app.innerHTML=h; engancharVienes();
+  escrito.forEach(([q,v])=>{ const e=document.querySelector(q); if(e) e.value=v; });
   if(M==='preguntar') setTimeout(()=>document.getElementById('preg')?.scrollIntoView({behavior:'smooth'}),300);
-  if(M==='vienes') setTimeout(()=>document.getElementById('vienes')?.scrollIntoView({behavior:'smooth'}),300);
-  document.querySelectorAll('[data-as]').forEach(b=>b.onclick=async()=>{ const v=b.dataset.as; b.disabled=true;
-    try{ await llamar({accion:'asistencia',k:K,r:v}); D.asistencia=v; aviso(v==='si'?'¡Apuntado que vienes! 🙋':v==='no'?'Apuntado que no puedes ir':'Apuntado'); contenido(); document.getElementById('vienes').scrollIntoView(); }
-    catch(e){ b.disabled=false; aviso(e.message||'No se pudo guardar'); } });
   if(M==='regalo') setTimeout(()=>{ document.getElementById('reg')?.scrollIntoView({behavior:'smooth'}); document.getElementById('tr')?.focus(); },300);
   const bq=document.getElementById('bq');
   if(bq) bq.onclick=async()=>{ const t=document.getElementById('tq').value.trim(); if(!t) return aviso('Escribe tu pregunta');
     bq.disabled=true; bq.textContent='Enviando…';
-    try{ await llamar({accion:'preguntar',k:K,texto:t}); D.preguntas.push({texto:t,respuesta:''}); fiesta(); aviso('Pregunta enviada 🤫'); contenido(); document.getElementById('preg').scrollIntoView(); }
+    try{ await llamar({accion:'preguntar',k:K,texto:t}); D.preguntas.push({texto:t,respuesta:''}); document.getElementById('tq').value=''; fiesta(); aviso('Pregunta enviada 🤫'); contenido(); document.getElementById('preg').scrollIntoView(); }
     catch(e){ bq.disabled=false; bq.textContent='Enviar pregunta'; aviso(e.message||'No se pudo enviar'); } };
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{ const id=b.dataset.r, t=document.querySelector('[data-q="'+id+'"]').value.trim(); if(!t) return aviso('Escribe tu respuesta');
     b.disabled=true; try{ await llamar({accion:'contestar',k:K,q:id,texto:t}); D.recibidas.find(q=>q.id===id).respuesta=t; aviso('Respuesta enviada 💌'); contenido(); }catch(e){ b.disabled=false; aviso(e.message||'No se pudo enviar'); } });
