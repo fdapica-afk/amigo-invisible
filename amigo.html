@@ -71,6 +71,7 @@ async function inicio(){
   if(!K || !/^https:\/\/script\.google(usercontent)?\.com\//.test(URLG)) return noValido();
   try{
     if(M==='responder'){ D = await llamar({accion:'pregunta', k:K, q:QID}); tema(D.tema); return vistaResponder(); }
+    if(M==='adivinar'){ D = await llamar({accion:'juego', k:K}); tema(D.tema); return vistaJuego(); }
     D = await llamar({accion:'amigo', k:K});
   }catch(e){ return noValido(/no válido/i.test(e.message)?null:'No se ha podido cargar. Revisa tu conexión y vuelve a abrir el enlace.'); }
   tema(D.tema);
@@ -162,6 +163,7 @@ function contenido(msg){
       ${D.preguntas.length?'<div style="margin-top:12px"><b>Tus preguntas</b>'+D.preguntas.map(q=>'<div class="qa">“'+esc(q.texto)+'”'+(q.respuesta?'<div class="r">💌 '+esc(q.respuesta)+'</div>':'<div class="p">⏳ Esperando respuesta</div>')+'</div>').join('')+'</div>':''}
     </div>`;
   }
+  if(D.juego) h += `<div class="card"><h2>🕵️ ¿Quién te ha regalado?</h2><p class="nota">Adivina quién ha sido tu amigo invisible. Solo tienes un intento.</p><a class="btn" style="text-align:center;text-decoration:none" href="${esc(enlaceModo('adivinar'))}">🕵️ Adivinar</a></div>`;
   const pend=(D.recibidas||[]).filter(q=>!q.respuesta);
   if((D.recibidas||[]).length){
     h += `<div class="card"><h2>🤫 Te han preguntado</h2><p class="nota">Preguntas de quien te regala a ti.</p>
@@ -187,6 +189,34 @@ function contenido(msg){
   const br=document.getElementById('br');
   br.onclick=async()=>{ const t=document.getElementById('tr').value.trim(); if(!t) return aviso('Escribe qué regalaste');
     br.disabled=true; try{ await llamar({accion:'regalo',k:K,que:t}); D.regalo=t; br.textContent='✓ Guardado'; fiesta(); setTimeout(()=>{br.disabled=false; br.textContent='Cambiar';},1500); }catch(e){ br.disabled=false; aviso(e.message||'No se pudo guardar'); } };
+}
+
+/* ---------- ¿Quién te ha regalado? (después del reparto, un solo intento) ---------- */
+function enlaceModo(m){ const u=new URL(location.href); ['m','q','r'].forEach(x=>u.searchParams.delete(x)); if(m) u.searchParams.set('m',m); return u.href; }
+function vistaJuego(){
+  if(D.cerrado) return noValido('El juego de adivinar no está abierto ahora mismo.');
+  const dia=new Date(D.fin).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  const n=D.aciertos, final=D.terminado?`<div class="card" id="final" style="text-align:center"><h2>🏆 Resultado final</h2>
+      <div class="grande">${n} de ${D.jugadas}</div><p style="margin:4px 0">${!D.jugadas?'Esta vez no ha jugado nadie.':n===0?'¡Nadie ha acertado! Qué bien guardáis los secretos 🤫':n===1?'Solo una persona ha acertado.':'personas han acertado.'}</p>
+      <p class="nota">No se dice quién ha acertado ni quién regalaba a quién.</p></div>`:'';
+  const espera=D.terminado?'':`<p class="nota">Han jugado ${D.jugadas} de ${D.total}. Vuelve a este enlace para ver cuántos han acertado: saldrá cuando hayan jugado todos o, como tarde, el ${esc(dia)}.</p>`;
+  let h=`<h1>🕵️ ¿Quién te ha regalado?</h1><p class="sub">${EMO[D.tema]||'🎁'} ${esc(D.sorteo)} ${D.anio}</p>`;
+  if(D.jugado) h+=`<div class="card" style="text-align:center"><div class="nota">${esc(D.nombre)}, elegiste a…</div><div class="grande">${esc(D.elegido)}</div>
+      <p style="font-size:20px;font-weight:800;margin:8px 0">${D.acierto?'🎉 ¡Has acertado!':'🙈 ¡No ha sido!'}</p>${D.acierto?'':'<p class="nota">Tu amigo invisible sigue siendo un misterio.</p>'}${espera}</div>`;
+  else if(D.terminado) h+='<p class="sub">El juego ya ha terminado.</p>';
+  else h+=`<div class="card"><p style="margin-top:0">¡Hola, <b>${esc(D.nombre)}</b>! ¿Quién crees que ha sido tu amigo invisible?</p>
+      <div id="lista" role="group" aria-label="Personas del sorteo" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">${D.personas.map(p=>`<button class="btn sec" style="margin:0;padding:11px 6px;font-size:16px;overflow-wrap:anywhere" aria-pressed="false" data-p="${esc(p.id)}">${esc(p.nombre)}</button>`).join('')}</div>
+      <button class="btn" id="bj" disabled>Elige un nombre</button>
+      <p class="nota">⚠️ Solo tienes <b>un intento</b> y no se puede cambiar. Nadie más verá a quién has elegido, tampoco quien organiza.</p>${espera}</div>`;
+  app.innerHTML=h+final+`<a class="btn" style="text-align:center;text-decoration:none" href="${esc(enlaceModo(''))}">🎁 Ir a mi página</a>`;
+  const bj=document.getElementById('bj'); if(!bj) return;
+  let sel=null;
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ if(bj.dataset.enviando) return; sel=b.dataset.p;
+    document.querySelectorAll('[data-p]').forEach(x=>{ x.classList.toggle('sec',x!==b); x.setAttribute('aria-pressed',x===b); });
+    bj.disabled=false; bj.textContent='Creo que ha sido '+b.textContent; });
+  bj.onclick=async()=>{ if(!sel) return; bj.disabled=true; bj.dataset.enviando='1'; const t=bj.textContent; bj.textContent='Comprobando…';
+    try{ D=await llamar({accion:'adivinar',k:K,quien:sel}); vistaJuego(); scrollTo(0,0); if(D.acierto) fiesta(); }
+    catch(e){ bj.disabled=false; delete bj.dataset.enviando; bj.textContent=t; aviso(/fetch|network|load/i.test(e.message)?'Sin conexión. Inténtalo otra vez.':e.message||'No se pudo enviar'); } };
 }
 
 /* ---------- Responder una pregunta anónima ---------- */
