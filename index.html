@@ -1021,12 +1021,9 @@ async function enviarCuestionarios(){
   for(const p of lista){ toast(`✉️ Enviando a ${p.nombre}…`); if(await enviarCuestionarioA(s,p)) ok++; await sleep(300); }
   toast(`Cuestionario enviado a ${ok} de ${lista.length} 🎄`); render();
 }
-/* ¿Le ha llegado el correo? Vale lo que apuntó Google, que ya lo haya abierto o que tú lo hayas confirmado */
-const leLlego=(h,id)=>(h.enviados||{})[id]===true || !!(h.leidos||{})[id] || !!(h.confirmados||{})[id];
-function yaLeLlego(anio,id){
-  const s=S(VIEW.id), h=s.historial.find(x=>x.anio==anio); if(!h) return;
-  (h.confirmados ||= {})[id]=true; save(); const y=$('#modalBox').scrollTop; reenviar(anio); $('#modalBox').scrollTop=y; toast('Apuntado: ya lo tiene ✅');
-}
+/* ¿Le ha llegado el correo? Vale lo que apuntó Google o que ya lo haya abierto.
+   Los sorteos de antes de la 3.11 los enviaba el móvil y a veces apuntaba como fallido un correo que sí había salido: se dan por recibidos */
+const leLlego=(h,id)=>(h.enviados||{})[id]===true || !!(h.leidos||{})[id] || (!!h.creado && h.creado<'2026-12-28' && h.estado!=='enviando' && !(h.ajustes||[]).some(a=>a.f>='2026-12-28'));
 function reenviar(anio){
   const s=S(VIEW.id), h=s.historial.find(x=>x.anio==anio), pares=dec(h.enc,s.salt);
   const ids=Object.keys(pares);
@@ -1034,7 +1031,7 @@ function reenviar(anio){
     <p class="note">Para quien lo haya perdido. Se le vuelve a enviar su resultado sin que tú lo veas.</p>
     ${ids.map((id,i)=>{ const p=s.personas.find(x=>x.id===id); if(!p) return ''; const st=leLlego(h,id)?true:(h.enviados||{})[id];
       const leido=(h.leidos||{})[id];
-      return `<div class="person"><div class="av" style="background:${color(s.personas.indexOf(p))}">${esc(iniciales(p.nombre))}</div><div class="pinfo"><div class="pname">${esc(p.nombre)} ${st===true?'✅':st===false?'⚠️':''}</div><div class="pmail">${esc(p.email)}</div><div class="pmail">${leido?'👀 Lo ha abierto':'Sin abrir todavía'}</div>${st!==true&&h.estado!=='enviando'?`<button class="btn small" style="margin-top:6px" onclick="yaLeLlego('${anio}','${id}')">✓ Ya le llegó</button>`:''}</div><button class="btn small gold" id="rs_${id}" onclick="reenviarUno('${anio}','${id}')">Enviar</button></div>`; }).join('')}
+      return `<div class="person"><div class="av" style="background:${color(s.personas.indexOf(p))}">${esc(iniciales(p.nombre))}</div><div class="pinfo"><div class="pname">${esc(p.nombre)} ${st===true?'✅':st===false?'⚠️':''}</div><div class="pmail">${esc(p.email)}</div><div class="pmail">${leido?'👀 Lo ha abierto':'Sin abrir todavía'}</div></div><button class="btn small gold" id="rs_${id}" onclick="reenviarUno('${anio}','${id}')">Enviar</button></div>`; }).join('')}
     <button class="btn block" style="margin-top:12px" onclick="closeModal();render()">Cerrar</button>`);
 }
 async function reenviarUno(anio, id){
