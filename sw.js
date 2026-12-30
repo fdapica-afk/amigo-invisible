@@ -1,5 +1,5 @@
-const CACHE = 'amigo-invisible-v35';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './Codigo-Google.gs', './cuestionario.html', './amigo.html','./votar.html'];
+const CACHE = 'amigo-invisible-v36';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './Codigo-Google.gs', './cuestionario.html', './amigo.html', './votar.html', './temas.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

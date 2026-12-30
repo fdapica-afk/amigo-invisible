@@ -20,7 +20,7 @@
   /* Noche dorada */
   --bg:#14213d; --bg2:#1d2d50; --bg3:#26385f;
   --cream:#fbf8f1; --cream2:#efe7d6; --ink:#1d2d50; --ink2:#6b6455;
-  --red:#b08a3e; --red2:#8a6a2c; --gold:#e5c07b; --gold2:#f3dfae; --green:#3d7a5c; --danger:#a33a3a;
+  --red:#b08a3e; --red2:#8a6a2c; --gold:#e5c07b; --gold2:#f3dfae; --green:#3d7a5c; --danger:#a33a3a; --sub:#c9d3e6; --sobre:#14213d;
   --r:18px;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
 }
@@ -33,7 +33,7 @@ body{padding:calc(var(--safe-t) + 8px) 0 calc(var(--safe-b) + 110px)}
 h1,h2,.xmas{font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;letter-spacing:.5px}
 h1{font-size:40px;margin:6px 0 0;color:var(--gold2);text-align:center;line-height:1.05}
 h2{font-size:30px;margin:0;color:var(--gold2)}
-.sub{color:#c9d3e6;text-align:center;margin:4px 0 18px;font-size:15px}
+.sub{color:var(--sub);text-align:center;margin:4px 0 18px;font-size:15px}
 .top{display:flex;align-items:center;gap:10px;margin:6px 0 14px}
 .top h2{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .iconbtn{width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);background:transparent;color:var(--gold2);font-size:20px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
@@ -47,9 +47,9 @@ h2{font-size:30px;margin:0;color:var(--gold2)}
 .badge{display:inline-block;background:var(--cream2);color:var(--ink2);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;margin:4px 6px 0 0}
 .badge.ok{background:#d9f0e2;color:#1b5e3a}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:12px 18px;font:800 16px Nunito,sans-serif;cursor:pointer;background:var(--cream2);color:var(--ink)}
-.btn.red{background:var(--gold);color:#14213d}
+.btn.red{background:var(--gold);color:var(--sobre)}
 .btn.danger{background:var(--danger);color:#fff}
-.btn.gold{background:var(--gold);color:#14213d}
+.btn.gold{background:var(--gold);color:var(--sobre)}
 .btn.ghost{background:transparent;color:var(--gold2);border:2px dashed var(--gold)}
 .btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
 .btn.block{width:100%}
@@ -58,8 +58,8 @@ h2{font-size:30px;margin:0;color:var(--gold2)}
 .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 16px);z-index:20;width:min(528px,calc(100% - 32px));font-size:20px;padding:16px;border-radius:18px;box-shadow:0 6px 0 var(--red2),0 10px 30px rgba(0,0,0,.4);font-family:'Cormorant Garamond',serif}
 .fab:active{transform:translateX(-50%) translateY(3px);box-shadow:0 3px 0 var(--red2)}
 .tabs{display:flex;background:var(--bg2);border-radius:14px;padding:4px;margin-bottom:14px;gap:4px}
-.tabs button{flex:1;border:0;background:transparent;color:#c9d3e6;font:800 13px Nunito,sans-serif;padding:10px 2px;border-radius:10px;cursor:pointer;white-space:nowrap}
-.tabs button.on{background:var(--gold);color:#14213d}
+.tabs button{flex:1;border:0;background:transparent;color:var(--sub);font:800 13px Nunito,sans-serif;padding:10px 2px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--gold);color:var(--sobre)}
 label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px;color:var(--ink2)}
 input,textarea,select{width:100%;border:2px solid #e3dccb;background:#fff;border-radius:12px;padding:11px 12px;font:16px Nunito,sans-serif;color:var(--ink)}
 input:focus,textarea:focus{outline:none;border-color:var(--gold)}
@@ -142,13 +142,29 @@ code{background:var(--cream2);padding:1px 6px;border-radius:6px;font-size:14px;w
 .card:after{content:"";position:absolute;left:0;right:0;top:0;height:16px;border-radius:var(--r) var(--r) 0 0;pointer-events:none;
   background:radial-gradient(circle at 17px 5px,#fff 9px,transparent 10px) 0 0/34px 16px repeat-x,radial-gradient(circle at 8px 0,#fff 7px,transparent 8px) 9px 0/47px 14px repeat-x}
 #modal .card:after{display:none}
-.nube{display:inline-block;font-size:13px;font-weight:800;padding:4px 12px;border-radius:999px;background:var(--bg2);color:#c9d3e6}
+.nube{display:inline-block;font-size:13px;font-weight:800;padding:4px 12px;border-radius:999px;background:var(--bg2);color:var(--sub)}
 .nube.error{background:#5a2a16;color:#ffd666}
 .card .nube{background:var(--cream2);color:var(--ink2)}
 #ground{position:fixed;left:0;right:0;bottom:0;height:70px;z-index:0;pointer-events:none}
 .garland{display:block;width:100%;height:56px;margin-bottom:-6px}
-html.reyes,body.reyes{--bg:#211a44;--bg2:#2d2360;--bg3:#3a2d78;--cream:#fbf6ff;--cream2:#ece3f7;--ink:#2a1840;--ink2:#6b5a80;--red:#c27c2c;--red2:#8f5a1c;--gold:#e9b44c;--gold2:#ffd666;--green:#3d7a5c}
-html.invierno,body.invierno{--bg:#0b1530;--bg2:#132147;--bg3:#1b2a52;--cream:#eef4ff;--cream2:#dde7f7;--ink:#0b1530;--ink2:#5a6b8c;--red:#2f8f7a;--red2:#1f6b5a;--gold:#5fd3b0;--gold2:#e6f6ff;--green:#2f8f7a}
+.navidad{--bg:#14213d;--bg2:#1d2d50;--bg3:#26385f;--cream:#fbf8f1;--cream2:#efe7d6;--ink:#1d2d50;--ink2:#6b6455;--red:#b08a3e;--red2:#8a6a2c;--gold:#e5c07b;--gold2:#f3dfae;--green:#3d7a5c;--sub:#c9d3e6;--sobre:#14213d}
+.reyes{--sub:#c9d3e6;--sobre:#14213d;--bg:#211a44;--bg2:#2d2360;--bg3:#3a2d78;--cream:#fbf6ff;--cream2:#ece3f7;--ink:#2a1840;--ink2:#6b5a80;--red:#c27c2c;--red2:#8f5a1c;--gold:#e9b44c;--gold2:#ffd666;--green:#3d7a5c}
+.invierno{--sub:#c9d3e6;--sobre:#14213d;--bg:#0b1530;--bg2:#132147;--bg3:#1b2a52;--cream:#eef4ff;--cream2:#dde7f7;--ink:#0b1530;--ink2:#5a6b8c;--red:#2f8f7a;--red2:#1f6b5a;--gold:#5fd3b0;--gold2:#e6f6ff;--green:#2f8f7a}
+
+.papanoel{--bg:#6d1220;--bg2:#8a1b2b;--bg3:#a02637;--cream:#fff8f3;--cream2:#f7e3da;--ink:#4a0f18;--ink2:#7d5a55;--red:#c0392b;--red2:#a3202f;--gold:#f4c95d;--gold2:#fff0d0;--green:#2f7d4f;--sub:#f3cfc8;--sobre:#4a0f18}
+.bosque{--bg:#0f3324;--bg2:#17452f;--bg3:#20573d;--cream:#f7faf2;--cream2:#e2ecd9;--ink:#12301f;--ink2:#566857;--red:#c0392b;--red2:#1f6b3f;--gold:#e8b84b;--gold2:#f6e7b0;--green:#2f7d4f;--sub:#c3dccb;--sobre:#12301f}
+.muneco{--bg:#1d5077;--bg2:#174766;--bg3:#28648f;--cream:#f6fbff;--cream2:#dcebf6;--ink:#123a57;--ink2:#4f697e;--red:#d9651b;--red2:#1d5f8f;--gold:#ffb066;--gold2:#ffffff;--green:#2a7f74;--sub:#d5e8f5;--sobre:#123a57}
+.dulces{--bg:#5c1f45;--bg2:#742b59;--bg3:#8a386b;--cream:#fff6fa;--cream2:#fae0ec;--ink:#4a1836;--ink2:#7d566c;--red:#d6457f;--red2:#b02e66;--gold:#ff9fc4;--gold2:#ffe3ef;--green:#2e8570;--sub:#f3cde0;--sobre:#4a1836}
+.chimenea{--bg:#2b1d18;--bg2:#3d2a22;--bg3:#513930;--cream:#fff7ec;--cream2:#f3e4cf;--ink:#3a241a;--ink2:#705a4b;--red:#c4501b;--red2:#a5421a;--gold:#f59a3c;--gold2:#ffd9a0;--green:#55783a;--sub:#e0c9b5;--sobre:#3a241a}
+.belen{--bg:#0d3b45;--bg2:#14505c;--bg3:#1c6472;--cream:#fdf8ec;--cream2:#f0e5cb;--ink:#0e3640;--ink2:#5a6863;--red:#b9782b;--red2:#8d5a1b;--gold:#f0cf7a;--gold2:#fff0bf;--green:#2d7a6a;--sub:#c4dcdc;--sobre:#0e3640}
+/* Selector de diseño */
+.temas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tema{border:3px solid transparent;border-radius:16px;background:var(--bg);color:var(--gold2);padding:8px 4px;font:800 13px/1.2 Nunito,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;position:relative}
+.tema .bombo{width:76px;height:76px}
+.tema .bombo *{animation:none!important}
+.tema.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--ink)}
+.tema.on:after{content:"✓";position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--sobre);font-size:14px;line-height:22px}
+.muestra{width:44px;height:44px;border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
 body.invierno .fab{box-shadow:0 6px 0 #2f8f7a,0 10px 30px rgba(0,0,0,.4)}
 .mueve{animation:balanceo 3.4s ease-in-out infinite}
 .spinning .mueve{animation:agitar .32s ease-in-out infinite}
@@ -220,8 +236,8 @@ const anioTemporada = () => { const f=new Date(); return f.getMonth()>=6 ? f.get
 const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.11';
-const VERSION_APP = '3.19';   // súbela en cada actualización y también en version.json
+const VERSION_GOOGLE = '3.12';
+const VERSION_APP = '3.20';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -557,16 +573,64 @@ let busy = false, enNube = false;
 /* =========================================================
    VISTAS
    ========================================================= */
-/* El tema de la app: el del sorteo que estás viendo (o el del primero en la pantalla de inicio) */
+/* La pantalla de inicio y los ajustes llevan el diseño de la app (DB.ajustes.tema); dentro de un sorteo, el suyo */
+const FN='¡Feliz Navidad!';
 const TEMA_APP = {
-  navidad:{ color:'#14213d', sub:'✨ en familia · Navidad {anio} ✨', mezcla:'✨ Mezclando los nombres bajo las estrellas…', lleva:n=>`🎄 Llevando la carta a ${n}…`, fiesta:'¡Feliz Navidad!' },
-  reyes:{ color:'#211a44', sub:'👑 en familia · Reyes Magos {anio} 👑', mezcla:'👑 Los Reyes Magos están mezclando los nombres…', lleva:n=>`🐪 Llevando el regalo a ${n}…`, fiesta:'¡Felices Reyes!' },
-  invierno:{ color:'#0b1530', sub:'❄️ en familia · Invierno {anio} ❄️', mezcla:'❄️ Mezclando los nombres bajo la aurora…', lleva:n=>`🌌 Llevando la carta a ${n}…`, fiesta:'¡Feliz invierno!' },
+  navidad:{ nombre:'Noche dorada', em:'✨', emw:'🎄', color:'#14213d', sub:'✨ en familia · Navidad {anio} ✨', mezcla:'✨ Mezclando los nombres bajo las estrellas…', lleva:n=>`🎄 Llevando la carta a ${n}…`, fiesta:FN,
+    nieve:['rgba(255,255,255,.6)'], formas:['✦','✧','★','❄','✦','✧','❅'], paleta:['#e5c07b','#f3dfae','#ffffff'] },
+  papanoel:{ nombre:'Papá Noel', em:'🎅', color:'#6d1220', sub:'🎅 en familia · Navidad {anio} 🎅', mezcla:'🎅 Papá Noel está removiendo su saco…', lleva:n=>`🛷 Llevando la carta a ${n}…`, fiesta:'¡Jo, jo, jo! '+FN,
+    nieve:['rgba(255,255,255,.7)','rgba(255,217,210,.5)'], formas:['❄','★','❅','✦'], paleta:['#ffffff','#f4c95d','#ffd9d2'] },
+  bosque:{ nombre:'Bosque nevado', em:'🎄', color:'#0f3324', sub:'🎄 en familia · Navidad {anio} 🎄', mezcla:'🎄 Colgando los nombres en el árbol…', lleva:n=>`🦌 Llevando la carta a ${n}…`, fiesta:FN,
+    nieve:['rgba(255,255,255,.65)','rgba(232,184,75,.5)'], formas:['★','❄','✦','❅'], paleta:['#e8b84b','#ffffff','#8fd0a5'] },
+  muneco:{ nombre:'Muñeco de nieve', em:'⛄', color:'#1d5077', sub:'⛄ en familia · Navidad {anio} ⛄', mezcla:'⛄ El muñeco de nieve está mezclando los nombres…', lleva:n=>`🧣 Llevando la carta a ${n}…`, fiesta:FN,
+    nieve:['rgba(255,255,255,.85)','rgba(213,232,245,.7)'], formas:['❄','❅','❆','✦'], paleta:['#ffffff','#d5e8f5','#ffb066'] },
+  dulces:{ nombre:'Casita de jengibre', em:'🍬', color:'#5c1f45', sub:'🍬 en familia · Navidad {anio} 🍬', mezcla:'🍬 Mezclando los nombres con azúcar y canela…', lleva:n=>`🍪 Llevando la carta a ${n}…`, fiesta:'¡Dulce Navidad!',
+    nieve:['rgba(255,255,255,.65)','rgba(255,159,196,.6)','rgba(159,227,208,.5)'], formas:['●','✦','♥','❅'], paleta:['#ff9fc4','#ffffff','#9fe3d0','#ffd98a'] },
+  chimenea:{ nombre:'Junto a la chimenea', em:'🧦', color:'#2b1d18', sub:'🧦 en familia · Navidad {anio} 🧦', mezcla:'🔥 Mezclando los nombres al calor del fuego…', lleva:n=>`🧦 Dejando la carta en el calcetín de ${n}…`, fiesta:FN,
+    nieve:['rgba(255,217,160,.55)','rgba(245,154,60,.5)','rgba(255,255,255,.4)'], formas:['✦','★','✧','❄'], paleta:['#f59a3c','#ffd9a0','#ffffff'] },
+  belen:{ nombre:'Portal de Belén', em:'🌟', color:'#0d3b45', sub:'🌟 en familia · Navidad {anio} 🌟', mezcla:'🌟 La estrella está mezclando los nombres…', lleva:n=>`🌟 Llevando la carta a ${n}…`, fiesta:FN,
+    nieve:['rgba(255,240,191,.65)','rgba(255,255,255,.5)'], formas:['★','✦','✧'], paleta:['#f0cf7a','#fff0bf','#ffffff'] },
+  reyes:{ nombre:'Reyes Magos', em:'👑', color:'#211a44', sub:'👑 en familia · Reyes Magos {anio} 👑', mezcla:'👑 Los Reyes Magos están mezclando los nombres…', lleva:n=>`🐪 Llevando el regalo a ${n}…`, fiesta:'¡Felices Reyes!',
+    nieve:['rgba(255,214,102,.7)','rgba(255,255,255,.55)'], formas:['★','✦','✧'], paleta:['#ffd666','#e9b44c','#ffffff'] },
+  invierno:{ nombre:'Aurora boreal', em:'❄️', color:'#0b1530', sub:'❄️ en familia · Invierno {anio} ❄️', mezcla:'❄️ Mezclando los nombres bajo la aurora…', lleva:n=>`🌌 Llevando la carta a ${n}…`, fiesta:'¡Feliz invierno!',
+    nieve:['rgba(230,246,255,.7)','rgba(95,211,176,.55)','rgba(255,255,255,.6)'], formas:['❄','❅','✦','❆','✧'], paleta:['#5fd3b0','#e6f6ff','#9b7fd1','#ffffff'] },
 };
 function temaDe(s){ let t=((s||{}).opciones||{}).tema; if(t==='cumple') t='invierno'; return TEMA_APP[t] ? t : 'navidad'; }
-function temaActual(){ const s = (VIEW.v==='sorteo'||VIEW.v==='run') ? S(VIEW.id) : null; return temaDe(s || DB.sorteos[0]); }
-function aplicarTema(t){ t=t||temaActual(); for(const el of [document.documentElement, document.body]){ el.classList.remove('navidad','reyes','cumple','invierno'); el.classList.add(t); }
+/* Mientras no se elija uno para la app, sigue con el del primer sorteo, como antes */
+function temaApp(){ const t=(DB.ajustes||{}).tema; return TEMA_APP[t] ? t : temaDe(DB.sorteos[0]); }
+function temaActual(){ const s = VIEW.v==='home'||VIEW.v==='ajustes' ? null : S(VIEW.id); return s ? temaDe(s) : temaApp(); }
+let temaPuesto='navidad';
+function aplicarTema(t){ t=temaPuesto=t||temaActual(); for(const el of [document.documentElement, document.body]){ el.classList.remove('cumple',...Object.keys(TEMA_APP)); el.classList.add(t); }
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', TEMA_APP[t].color); }
+/* sid vacío = la app */
+function ponerTema(sid, t){
+  DB.ajustes=DB.ajustes||{};
+  if(sid){ if(!DB.ajustes.tema) DB.ajustes.tema=temaApp(); opc(S(sid)).tema=t; }   // cambiar un sorteo no cambia la app
+  else DB.ajustes.tema=t;
+  save();
+}
+function selectorTemas(actual){
+  return `<div class="temas">${Object.entries(TEMA_APP).map(([k,T])=>`<button class="tema ${k}${k===actual?' on':''}" data-t="${k}" aria-pressed="${k===actual}">${bomboSVG(7,k)}<span>${T.nombre}</span></button>`).join('')}</div>`;
+}
+/* Tarjeta de ⚙️ Ajustes: el diseño de la app y el de cada sorteo */
+function filasDisenos(){
+  const fila=(sid,nombre,t)=>`<div class="person"><div class="muestra ${t}">${TEMA_APP[t].em}</div><div class="pinfo"><div class="pname">${nombre}</div><div class="pmail">${TEMA_APP[t].nombre}</div></div><button class="btn small" onclick="elegirTema('${sid}')">Cambiar</button></div>`;
+  return fila('','📱 La app',temaApp())+DB.sorteos.map(s=>fila(s.id,esc(s.nombre),temaDe(s))).join('');
+}
+function elegirTema(sid){
+  const s=sid&&S(sid);
+  modal(`<h3 style="margin:0 0 4px;font-size:20px">🎨 ${s?'Diseño de '+esc(s.nombre):'Diseño de la app'}</h3>
+    <p class="note" style="margin:0">${s?'Cambia sus pantallas, sus correos y las páginas que abre la familia.':'Cambia la pantalla de inicio y los ajustes. Los sorteos y sus correos se quedan como están.'}</p>
+    ${selectorTemas(s?temaDe(s):temaApp())}
+    <button class="btn block" style="margin-top:12px" onclick="closeModal()">Cancelar</button>`);
+  $('#modalBox').scrollTop=0;
+  document.querySelectorAll('#modalBox [data-t]').forEach(b=>b.onclick=()=>{ ponerTema(sid,b.dataset.t); closeModal(); aplicarTema(); const f=$('#disenos'); if(f) f.innerHTML=filasDisenos(); toast('Diseño cambiado'); });
+}
+/* Año de la fiesta: el 6 de enero de 2027 es Reyes 2027, pero Navidad 2026 */
+function anioFiesta(t){
+  const f=(DB.sorteos[0]||{}).evento?.fecha, h=new Date(), a=f?+f.slice(0,4):h.getFullYear(), m=f?+f.slice(5,7):h.getMonth()+1;
+  return t==='reyes' ? (m>6?a+1:a) : t==='invierno' ? a : (m<7?a-1:a);
+}
 function render(){
   recordarVista();
   $('.fab')?.remove();
@@ -597,6 +661,44 @@ function decoHTML(t){
       <path d="M-20 46 Q100 18 220 40 T420 26" stroke="#9b7fd1" stroke-width="10" fill="none" opacity=".25"/>
       <path d="M-20 24 Q120 -4 240 18 T420 6" stroke="#8fe8cf" stroke-width="4" fill="none" opacity=".35"/>${st}</svg>`;
   }
+  const guirnalda = dentro => `<svg class="garland" viewBox="0 0 400 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${dentro}</svg>`;
+  const estrellitas = (n,c) => Array.from({length:n},(_,i)=>`<circle cx="${(i*53)%396+2}" cy="${(i*31)%52+4}" r="${1+(i%3)*.5}" fill="${c}" class="b" style="animation-delay:${(i%5)*.4}s"/>`).join('');
+  if(t==='papanoel'){
+    // Luces de colores
+    const y=x=>16+Math.abs(Math.sin(x/400*Math.PI*3))*16; let l='', d='M0 16'; for(let x=5;x<=400;x+=5) d+=` L${x} ${y(x).toFixed(1)}`;
+    ['#f4c95d','#7fd1a0','#ffffff','#8ec5f0'].forEach((c,j)=>{ for(let i=j;i<14;i+=4){ const x=16+i*28, yy=y(x); l+=`<rect x="${x-3}" y="${yy-1}" width="6" height="6" rx="1.5" fill="#3a0a12"/><ellipse cx="${x}" cy="${yy+12}" rx="5.5" ry="8" fill="${c}" class="b" style="animation-delay:${(i%4)*.5}s"/><ellipse cx="${x-1.8}" cy="${yy+9}" rx="1.4" ry="2.6" fill="#fff" opacity=".6"/>`; } });
+    return guirnalda(`<path d="${d}" stroke="#3a0a12" stroke-width="2.5" fill="none"/>${l}`);
+  }
+  if(t==='bosque'){
+    // Hilera de abetos nevados
+    let a=''; [[18,.8],[58,1.1],[98,.7],[136,1],[178,.8],[222,.8],[262,1.05],[304,.75],[342,1.1],[384,.8]].forEach(([x,k],i)=>{ a+=`<g transform="translate(${x} 60) scale(${k})"><path d="M0 -50 L15 -26 H8 L20 -6 H-20 L-8 -26 H-15Z" fill="${i%2?'#2a7350':'#205c40'}"/><path d="M0 -50 L7 -39 L2 -41 L-2 -37 L-7 -39Z" fill="#fff" opacity=".9"/><rect x="-3" y="-6" width="6" height="6" fill="#6b4526"/></g>`; });
+    return guirnalda(estrellitas(16,'#f6e7b0')+a);
+  }
+  if(t==='muneco'){
+    // Carámbanos
+    let c='M0 0 H400 V10 '; for(let i=0;i<20;i++){ const x=400-i*20, h=[30,18,40,22,34][i%5]; c+=`Q${x-6} 12 ${x-9} ${h} Q${x-12} 12 ${x-20} 10 `; }
+    let f=''; [[34,48],[120,50],[205,46],[292,52],[372,48]].forEach(([x,y],i)=>{ f+=`<g transform="translate(${x} ${y})" stroke="#fff" stroke-width="1.6" stroke-linecap="round" class="b" style="animation-delay:${i*.4}s"><path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5"/></g>`; });
+    return guirnalda(`<path d="${c}Z" fill="#e9f5fd" opacity=".92"/><path d="M0 4 H400" stroke="#fff" stroke-width="8"/>${f}`);
+  }
+  if(t==='dulces'){
+    // Glaseado que gotea, con bastones de caramelo
+    let c='M0 0 H400 V12 '; for(let i=0;i<16;i++){ const x=400-i*25, h=[24,16,30,18][i%4]; c+=`C${x} ${h} ${x-13} ${h} ${x-13} 14 Q${x-19} 8 ${x-25} 12 `; }
+    let b=''; [[50,'#ff9fc4'],[125,'#9fe3d0'],[200,'#ffd98a'],[275,'#9fe3d0'],[350,'#ff9fc4']].forEach(([x,k],i)=>{ b+= i%2 ? `<g class="b" style="animation-delay:${i*.3}s"><path d="M${x-9} 44 l-9 -6 v12z M${x+9} 44 l9 -6 v12z" fill="${k}"/><circle cx="${x}" cy="44" r="9" fill="${k}"/><path d="M${x-5} 48 q5 -10 10 -8" stroke="#fff" stroke-width="2.4" fill="none"/></g>`
+      : `<g fill="none" stroke-linecap="round"><path d="M${x} 58 V40 a6 6 0 0 1 12 0" stroke="#fff" stroke-width="6"/><path d="M${x} 58 V40 a6 6 0 0 1 12 0" stroke="#e0457b" stroke-width="6" stroke-dasharray="4 7" stroke-linecap="butt"/></g>`; });
+    return guirnalda(`<path d="${c}Z" fill="#fff"/>${b}`);
+  }
+  if(t==='chimenea'){
+    // Cuerda con calcetines y manoplas
+    let c=''; [[40,'#c4501b'],[104,'#55783a'],[168,'#f3e4cf'],[232,'#c4501b'],[296,'#55783a'],[360,'#f3e4cf']].forEach(([x,k],i)=>{ const y=11+Math.sin(x/400*Math.PI)*8, p=k==='#f3e4cf'?'#c4501b':'#fff7ec';
+      c+=`<g transform="translate(${x} ${y.toFixed(1)})"><path d="M-7 6 h14 v14 q0 4 4 6 l5 2 q5 3 2 7 q-2 3 -7 2 l-13 -4 q-5 -2 -5 -8z" fill="${k}"/><rect x="-9" y="2" width="18" height="8" rx="3" fill="${p}"/><path d="M-7 15 h14" stroke="${p}" stroke-width="2"/><rect x="-1.5" y="-4" width="3" height="8" rx="1" fill="#d9b98a"/></g><circle cx="${x+32}" cy="${(11+Math.sin((x+32)/400*Math.PI)*8+4).toFixed(1)}" r="3.4" fill="#ffd9a0" class="b" style="animation-delay:${i*.35}s"/>`; });
+    return guirnalda(`<path d="M0 11 Q200 27 400 11" stroke="#d9b98a" stroke-width="2" fill="none"/>${c}`);
+  }
+  if(t==='belen'){
+    // Pueblo de Belén de noche, con palmeras
+    const palma=(x,k)=>`<g transform="translate(${x} 60) scale(${k})"><path d="M0 0 Q3 -14 0 -28" stroke="#0a2c34" stroke-width="3" fill="none"/><path d="M0 -28 q-9 -7 -16 2 M0 -28 q9 -7 16 2 M0 -28 q-6 -11 -13 -8 M0 -28 q6 -11 13 -8 M0 -28 q-6 2 -9 11 M0 -28 q6 2 9 11" stroke="#1f7a6a" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+    let v=''; [[52,40,24],[78,34,18],[98,44,28],[128,36,16],[250,38,18],[270,46,30],[302,36,20],[324,42,26]].forEach(([x,w,h],i)=>{ v+=`<rect x="${x-w/2}" y="${60-h}" width="${w}" height="${h}" fill="${i%2?'#a97a48':'#c4935a'}"/>${i%3===2?`<path d="M${x-9} ${60-h} a9 9 0 0 1 18 0z" fill="#d9ac70"/>`:''}<rect x="${x-3}" y="${60-h+6}" width="6" height="7" rx="3" fill="#fff0bf" class="b" style="animation-delay:${(i%4)*.5}s"/>`; });
+    return guirnalda(estrellitas(18,'#fff0bf')+v+palma(20,1.1)+palma(170,.8)+palma(222,.9)+palma(378,1.15));
+  }
   // Navidad (noche dorada): ramas de abeto con bolas doradas
   let agujas='';
   for(let x=0;x<=400;x+=9){ const y=10+Math.sin(x/400*Math.PI*3)*5; agujas+=`<path d="M${x} ${y} l-7 ${10+(x%3)*2} M${x} ${y} l7 ${10+(x%4)*2} M${x} ${y} l0 ${12+(x%5)}" stroke="${x%2?'#2a6b50':'#1f4d3a'}" stroke-width="2.2" stroke-linecap="round"/>`; }
@@ -606,11 +708,10 @@ function decoHTML(t){
 }
 
 function vHome(){
-  const anio = new Date().getFullYear();
   app.innerHTML = `
     ${decoHTML(temaActual())}
     <h1>Amigo invisible</h1>
-    <p class="sub">${TEMA_APP[temaActual()].sub.replace('{anio}', (()=>{ const f=(DB.sorteos[0]||{}).evento?.fecha; return f? f.slice(0,4) : anio; })())}</p>
+    <p class="sub">${TEMA_APP[temaActual()].sub.replace('{anio}', anioFiesta(temaActual()))}</p>
     <div class="bombo-wrap">${bomboSVG(14, temaActual())}</div>
     ${claveMal?`<div class="banner" onclick="go({v:'ajustes'})"><span style="font-size:26px">🔑</span><div><b>Pon la clave nueva</b><div style="font-size:14px;opacity:.9">La clave de Google ha cambiado. Toca aquí, escríbela en «Clave» y pulsa Conectar.</div></div></div>`:''}
     ${bannerGoogle()}
@@ -618,7 +719,7 @@ function vHome(){
     ${DB.sorteos.map((s,i)=>{
       const act = s.personas.filter(p=>p.activo!==false).length;
       const ult = [...s.historial].sort((a,b)=>b.anio-a.anio)[0];
-      return `<div class="card ribbon sorteo-card" onclick="go({v:'sorteo',id:'${s.id}',tab:'personas'})">
+      return `<div class="card ribbon sorteo-card ${temaDe(s)}" onclick="go({v:'sorteo',id:'${s.id}',tab:'personas'})">
         <div style="flex:1;min-width:0"><div class="big">${esc(s.nombre)}</div>
         <div class="meta"><span class="badge">👥 ${act} ${act===1?'persona':'personas'}</span>${s.evento.fecha?`<span class="badge">📅 ${new Date(s.evento.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</span>`:''}${ult?(ult.estado==='programado'?`<span class="badge">⏰ Se envía el ${esc(fechaCorta(ult.programado))}</span>`:`<span class="badge ok">✓ Sorteado ${soloAnio(ult.anio)}</span>`):''}</div></div>
         <div class="arrow">›</div></div>`;
@@ -1124,7 +1225,7 @@ async function programarSorteo(s, anio, cuando, reemplaza){
 /* ---------- Pestaña ⚙️ Opciones del sorteo ---------- */
 function opc(s){ s.opciones = s.opciones || {}; return s.opciones; }
 function tOpciones(s){
-  const o=opc(s), tema=o.tema||'navidad', rcs=s.recordatorios||[], ult=registroActualApp(s);
+  const o=opc(s), rcs=s.recordatorios||[], ult=registroActualApp(s);
   const apuntados = ult ? s.personas.filter(p=>(p.regalos||[]).some(r=>r.anio===ult.anio)).length : 0;
   const filaRc=i=>{ const r=rcs[i]||{}; return `<div class="row2" style="align-items:center;margin-top:8px"><input type="datetime-local" id="rc${i}" value="${aLocal(r.fecha)}"><span class="note" style="flex:none;width:110px;margin:0">${r.hecho?'✅ Enviado a '+(r.enviados??'')+(r.enviados===1?' persona':' personas'):r.fecha?'⏰ Pendiente':''}</span></div>`; };
   $('#tabBody').innerHTML = `
@@ -1135,9 +1236,9 @@ function tOpciones(s){
     </div>
     ${ESTADO && !ESTADO.tareas ? `<div class="warn">⚠️ Las tareas automáticas no están activadas, así que los recordatorios y los envíos programados no saldrán solos. Actívalas en ⚙️ Ajustes.</div>`:''}
     <div class="card">
-      <b style="font-size:18px">🎨 Tema</b>
-      <p class="note" style="margin-top:4px">Cambia los colores, los dibujos y las animaciones de los correos y de las páginas que recibe la familia.</p>
-      <div class="chips" id="temas">${[['navidad','✨ Navidad (noche dorada)'],['reyes','👑 Reyes Magos'],['invierno','❄️ Invierno (aurora boreal)']].map(([k,l])=>`<button class="chip" data-t="${k}" style="${tema===k?'background:var(--green);color:#fff':''}">${l}</button>`).join('')}</div>
+      <b style="font-size:18px">🎨 Diseño de este sorteo</b>
+      <p class="note" style="margin-top:4px">Cambia estas pantallas, los correos y las páginas que recibe la familia. No afecta a los demás sorteos ni a la pantalla de inicio, que se cambia en ⚙️ Ajustes.</p>
+      <div id="temas">${selectorTemas(temaDe(s))}</div>
     </div>
     <div class="card">
       <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">🎁 Rasca y descubre</b><div class="pmail" style="white-space:normal">El correo no dice el nombre: cada uno pulsa un botón y lo descubre rascando con el dedo. Allí ve también sus gustos.</div></div>
@@ -1162,8 +1263,8 @@ function tOpciones(s){
       <button class="btn small" style="margin-top:8px" id="rcBorrar">Quitar recordatorios</button>
     </div>
     <div class="card">
-      <b style="font-size:18px">🎁 ¿Qué regalaste?</b>
-      <p class="note" style="margin-top:4px">Después del reparto, a cada uno le llega un correo para apuntar qué regaló. Otro año, quien le toque esa persona lo verá para no repetir. No se guarda quién lo regaló.</p>
+      <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">🎁 ¿Qué regalaste?</b><div class="pmail" style="white-space:normal">Después del reparto, a cada uno le llega un correo para apuntar qué regaló. Otro año, quien le toque esa persona lo verá para no repetir. No se guarda quién lo regaló.</div></div>
+      <label class="switch" style="margin:0"><input type="checkbox" id="erOn" aria-label="Activar ¿Qué regalaste?" ${(s.encuestaRegalo||{}).activo!==false?'checked':''}><span></span></label></div>
       ${ult?`<p class="note">📊 Han apuntado su regalo: <b>${apuntados} de ${Object.keys(dec(ult.enc,s.salt)).length}</b></p>`:''}
       ${tRegalo(s,ult)}
     </div>
@@ -1212,7 +1313,7 @@ function tOpciones(s){
   $('#vpOn').onchange=guardarVp; $('#vpH').onchange=guardarVp;
   document.querySelectorAll('[data-copia]').forEach(b=>b.onclick=async()=>{ try{ await navigator.clipboard.writeText(mensajesWhatsApp(s)[+b.dataset.copia].txt); toast('Copiado 📋'); }catch(e){ toast('No se pudo copiar'); } });
   $('#wCorreo').onchange=()=>{ DB.ajustes=DB.ajustes||{}; DB.ajustes.correoSorteo=$('#wCorreo').value.trim(); save(); render(); };
-  document.querySelectorAll('#temas [data-t]').forEach(b=>b.onclick=()=>{ o.tema=b.dataset.t; save(); render(); toast('Tema cambiado'); });
+  document.querySelectorAll('#temas [data-t]').forEach(b=>b.onclick=()=>{ ponerTema(s.id,b.dataset.t); render(); toast('Diseño cambiado'); });
   $('#oRasca').onchange=()=>{ o.rasca=$('#oRasca').checked; save(); toast('Guardado'); };
   $('#oPreg').onchange=()=>{ o.preguntas=$('#oPreg').checked; save(); render(); };
   $('#oPregEnv')?.addEventListener('click', async()=>{
@@ -1224,8 +1325,10 @@ function tOpciones(s){
   const guardarRc=()=>{ s.recordatorios=[0,1,2].map(i=>$('#rc'+i).value).filter(Boolean).map(v=>{ const f=aISO(v), ant=rcs.find(r=>r.fecha===f); return ant||{fecha:f}; }); save(); toast('Recordatorios guardados 🔔'); render(); };
   [0,1,2].forEach(i=>$('#rc'+i).onchange=guardarRc);
   $('#rcBorrar').onclick=()=>{ s.recordatorios=[]; save(); render(); };
+  // "desde" evita que, al encenderlo con el reparto ya pasado, salgan los correos sin avisar
+  $('#erOn').onchange=()=>{ const on=$('#erOn').checked; s.encuestaRegalo=Object.assign({}, s.encuestaRegalo||{}, {activo:on}, on?{desde:new Date().toISOString()}:{}); save(); render(); toast('Guardado'); };
   $('#erYa')?.addEventListener('click', async()=>{
-    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para apuntar qué regaló.'+(repartoPasado(s)?'':' El reparto aún no ha pasado: si lo envías ya, no volverá a salir solo al día siguiente.'),'Enviar')) return;
+    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para apuntar qué regaló.'+(repartoPasado(s)||(s.encuestaRegalo||{}).activo===false?'':' El reparto aún no ha pasado: si lo envías ya, no volverá a salir solo al día siguiente.'),'Enviar')) return;
     toast('✉️ Enviando…'); if(pendiente) await subir();
     try{ const r=await llamar('encuestaRegalo',{sid:s.id}); toast(enviadoA(r,'🎁')); await cargarNube(); render(); }catch(e){ toast('No se pudo enviar: '+String(e.message).slice(0,80)); } });
 }
@@ -1233,16 +1336,17 @@ function tOpciones(s){
 /* ---------- 🎁 ¿Qué regalaste?: lo envía Google solo, a las 11:00 del día siguiente del reparto ---------- */
 function cuandoRegalo(s){ const f=(s.evento||{}).fecha; if(!f) return ''; const d=new Date(f+'T11:00:00'); d.setDate(d.getDate()+1); return d.toISOString(); }
 function tRegalo(s, ult){
-  const f=(s.encuestaRegalo||{}).hecho, hecho=ult && f && f>=(ult.creado||''), c=cuandoRegalo(s), ya=c && new Date(c)<=new Date();
+  const er=s.encuestaRegalo||{}, off=er.activo===false, f=er.hecho, hecho=ult && f && f>=(ult.creado||''), c=cuandoRegalo(s), ya=c && new Date(c)<=new Date();
   const viejo=ult&&ult.creado&&c&&new Date(s.evento.fecha+'T23:59:59')<new Date(ult.creado);
   const antiguo=ESTADO&&ESTADO.version&&esMasNueva(VERSION_GOOGLE,ESTADO.version);
   const txt = hecho ? '✅ Enviado el '+esc(fechaCorta(f))+'.'
+    : off ? (antiguo ? '⚠️ Para que quede apagado de verdad, pulsa antes «🔄 Actualizar Google» en el inicio.' : 'Apagado: este correo no saldrá solo.')
     : !c ? '⚠️ Pon el día del reparto en ✉️ Mensaje y saldrá solo al día siguiente.'
     : viejo ? '⚠️ El día del reparto que hay en ✉️ Mensaje es anterior al sorteo. Corrígelo para que salga solo.'
     : antiguo ? '⚠️ Para que salga solo al día siguiente del reparto, pulsa antes «🔄 Actualizar Google» en el inicio.'
     : !ya ? '⏰ Saldrá solo el <b>'+esc(fechaCorta(c))+'</b>, al día siguiente del reparto.'+(ult?'':' Antes hay que hacer el sorteo.')
     : !ult ? 'Disponible cuando esté hecho el sorteo.'
-    : new Date(c)>new Date(Date.now()-3*24*3600*1000) ? '⏰ Saldrá solo en unos minutos.'
+    : c>(er.desde||'') && new Date(c)>new Date(Date.now()-3*24*3600*1000) ? '⏰ Saldrá solo en unos minutos.'
     : 'El reparto ya pasó. Pulsa el botón para enviarlo.';
   return `<p class="note">${txt}</p>${ult?'<button class="btn block" id="erYa">Enviar ahora</button>':''}`;
 }
@@ -1346,7 +1450,7 @@ function enviadoA(r, e){ return 'Enviado a '+r.enviados+(r.enviados===1?' person
 function correoSorteo(){ return (DB.ajustes||{}).correoSorteo || 'amigoinvisible.familia.dapica@gmail.com'; }
 function mensajesWhatsApp(s){
   const ev=s.evento||{}, c=correoSorteo(), anio=ev.fecha?ev.fecha.slice(0,4):new Date().getFullYear();
-  const em={navidad:'🎄',reyes:'👑',invierno:'❄️'}[temaDe(s)];
+  const em=TEMA_APP[temaDe(s)].emw||TEMA_APP[temaDe(s)].em;
   return [
     ...(s.votacion&&s.votacion.abierta?[{t:'🗳️ Votar el día', txt:`🗳️ ¡Vamos a elegir el día del reparto del amigo invisible ${anio}! Os ha llegado un correo de ${c} con un botón para votar qué días podéis. Votad pronto y elegimos el día en que podamos juntarnos más 🙌`}]:[]),
     {t:'📋 Para pedir los gustos', txt:`🎁 ¡Llega el amigo invisible ${anio}! Os va a llegar un correo de ${c} con un enlace para contar vuestros gustos. Son 2 minutos y ayuda mucho a acertar 😉 Si no lo veis, mirad en spam.`},
@@ -1424,7 +1528,7 @@ function vPreguntas(){
   const C=EDIT.datos[EDIT.tipo];
   app.innerHTML = `<div class="top"><button class="iconbtn" aria-label="Volver" onclick="history.back()">‹</button><h2>Preguntas · ${esc(S(EDIT.sid).nombre)}</h2></div>
     <div class="tabs">${[['completo','👩 Mujer'],['sencillo','👨 Hombre'],['ninos','🧒 Niños']].map(([k,l])=>`<button class="${EDIT.tipo===k?'on':''}" data-tipo="${k}">${l}</button>`).join('')}</div>
-    <p class="note" style="color:#c9d3e6">Solo para el sorteo «${esc(S(EDIT.sid).nombre)}»: los demás sorteos tienen sus propias preguntas. Los cambios se ven en los cuestionarios en cuanto pulses Guardar. Las respuestas que ya hay se conservan.</p>
+    <p class="note" style="color:var(--sub)">Solo para el sorteo «${esc(S(EDIT.sid).nombre)}»: los demás sorteos tienen sus propias preguntas. Los cambios se ven en los cuestionarios en cuanto pulses Guardar. Las respuestas que ya hay se conservan.</p>
     ${C.secciones.map((sec,si)=>`<div class="card">
       <div class="row2" style="align-items:center"><input value="${esc(sec.t)}" data-sec="${si}" style="font-weight:800"><button class="mini" data-delsec="${si}" aria-label="Borrar apartado" style="flex:none">🗑️</button></div>
       ${(sec.p||[]).map((q,qi)=>`<div style="border-top:1px dashed #e3dccb;margin-top:10px;padding-top:10px">
@@ -1478,6 +1582,11 @@ async function limpiarYa(){
 function vAjustes(){
   app.innerHTML = `
     <div class="top"><button class="iconbtn" aria-label="Volver" onclick="history.back()">‹</button><h2>Ajustes</h2></div>
+    <div class="card">
+      <b style="font-size:18px">🎨 Diseños</b>
+      <p class="note" style="margin:4px 0 0">La app y cada sorteo pueden llevar un diseño distinto.</p>
+      <div id="disenos">${filasDisenos()}</div>
+    </div>
     <div class="card snowcap">
       <b style="font-size:18px">☁️ Conexión con el Gmail del sorteo</b>
       <p class="note">Con esto los datos se guardan en el Google Drive del Gmail del sorteo (no en tu móvil) y los correos salen desde ese Gmail.</p>
@@ -1679,6 +1788,115 @@ function bomboSVG(nBalls, t){
       <g fill="#e6f6ff"><circle cx="40" cy="60" r="2"/><circle cx="264" cy="52" r="2.4"/><circle cx="30" cy="200" r="1.6"/><circle cx="272" cy="210" r="1.8"/></g>
     </svg>`;
   }
+  const bola=(x,y,c,i,r=12)=>`<g class="ball" style="animation-delay:${(i%5)*.12}s"><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x-r/3}" cy="${y-r/3}" r="${r*.27}" fill="#fff" opacity=".55"/></g>`;
+  const enSitios=(sitios,cols,r)=>sitios.slice(0,Math.max(1,nBalls)).map(([x,y],i)=>bola(x,y,cols[i%cols.length],i,r)).join('');
+  if(t==='papanoel'){
+    // Papá Noel asomado detrás de su saco
+    const cols=['#f4c95d','#ffffff','#7fd1a0','#8ec5f0','#ff9d8f'];
+    return `<svg class="bombo" viewBox="0 0 300 300" role="img" aria-label="Papá Noel con el saco del sorteo">
+      <ellipse cx="150" cy="160" rx="135" ry="120" fill="#fff" opacity=".06"/>
+      <path d="M62 290 Q58 190 106 158 H194 Q242 190 238 290Z" fill="#d43a33"/>
+      <g class="mueve" style="transform-origin:150px 170px">
+        <path d="M92 78 Q100 6 168 8 Q222 12 236 66 Q214 48 200 78Z" fill="#d43a33"/><circle cx="237" cy="72" r="13" fill="#fff"/>
+        <path d="M94 104 Q86 184 150 192 Q214 184 206 104Z" fill="#fff"/>
+        <ellipse cx="150" cy="108" rx="48" ry="34" fill="#f8cfae"/>
+        <rect x="84" y="68" width="132" height="24" rx="12" fill="#fff"/>
+        <circle cx="131" cy="106" r="4.5" fill="#3a1410"/><circle cx="169" cy="106" r="4.5" fill="#3a1410"/>
+        <circle cx="118" cy="120" r="8" fill="#f09a86" opacity=".7"/><circle cx="182" cy="120" r="8" fill="#f09a86" opacity=".7"/>
+        <path d="M150 128 Q128 118 108 138 Q132 150 150 136 Q168 150 192 138 Q172 118 150 128Z" fill="#fff" stroke="#ecd9d0" stroke-width="1.5"/><circle cx="150" cy="120" r="8" fill="#ee8a76"/>
+      </g>
+      <g class="salta">${enSitios([[112,184],[150,176],[188,184],[130,166],[172,166],[96,196],[206,196],[150,196],[128,194]],cols)}</g>
+      <path d="M84 206 Q40 292 74 294 H226 Q260 292 216 206 Q150 222 84 206Z" fill="#a8743f"/>
+      <path d="M96 222 Q70 270 84 288 M204 222 Q230 270 216 288" stroke="#8a5a2c" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>
+      <path d="M78 206 Q150 226 222 206 Q228 192 214 190 Q150 208 86 190 Q72 192 78 206Z" fill="#c48f56"/>
+      <path transform="translate(150 254) scale(1.9)" d="M0 -14 l3.5 9.5 10 .5-8 6.5 3 10-8.5-5.5-8.5 5.5 3-10-8-6.5 10-.5z" fill="#f4c95d"/>
+      <circle cx="80" cy="212" r="15" fill="#fff"/><circle cx="220" cy="212" r="15" fill="#fff"/><circle cx="82" cy="204" r="11" fill="#2f7d4f"/><circle cx="218" cy="204" r="11" fill="#2f7d4f"/>
+    </svg>`;
+  }
+  if(t==='bosque'){
+    // Árbol de Navidad: los nombres son las bolas
+    const cols=['#d9453a','#f4d06f','#ffffff','#7fb8e6','#e88a3c'];
+    const sitios=[[150,92],[128,128],[172,130],[150,158],[112,184],[188,184],[150,206],[92,236],[208,236],[128,240],[172,242],[150,124],[122,212],[180,212],[104,214],[198,212],[150,240],[136,182],[166,180],[140,108],[78,246],[222,246]];
+    return `<svg class="bombo" viewBox="0 0 300 300" role="img" aria-label="Árbol de Navidad del sorteo">
+      <ellipse cx="150" cy="170" rx="132" ry="120" fill="#e8b84b" opacity=".07"/>
+      <ellipse cx="150" cy="288" rx="122" ry="12" fill="#fff" opacity=".9"/>
+      <g class="mueve" style="transform-origin:150px 286px">
+        <rect x="136" y="254" width="28" height="34" fill="#7a4e2a"/>
+        <path d="M150 128 L252 256 Q150 280 48 256Z" fill="#23704a"/><path d="M150 80 L228 196 Q150 216 72 196Z" fill="#2b8357"/><path d="M150 34 L204 134 Q150 150 96 134Z" fill="#349a67"/>
+        <path d="M96 134 q10 -12 18 -4 q10 -10 18 2 q10 -10 18 2 q10 -12 18 -2 q10 -10 18 2 q10 -8 18 0 Q150 152 96 134Z M72 196 q12 -12 22 -4 q12 -10 22 3 q12 -10 23 3 q12 -12 23 0 q12 -10 22 -3 q12 -10 44 1 Q150 218 72 196Z M48 256 q14 -14 28 -4 q14 -10 26 4 q14 -12 26 4 q14 -14 28 0 q14 -12 26 -2 q14 -12 28 -2 q14 -12 42 0 Q150 282 48 256Z" fill="#fff" opacity=".92"/>
+        ${enSitios(sitios,cols,10)}
+        <circle cx="150" cy="34" r="26" fill="#f4d06f" opacity=".18"/><path transform="translate(150 34) scale(2)" d="M0 -14 l3.5 9.5 10 .5-8 6.5 3 10-8.5-5.5-8.5 5.5 3-10-8-6.5 10-.5z" fill="#f4d06f"/>
+      </g></svg>`;
+  }
+  if(t==='muneco'){
+    // Muñeco de nieve con la barriga de cristal
+    const cols=['#ffb066','#e4573d','#5fb0a5','#ffffff','#f4d06f','#6f8fd6'];
+    return `<svg class="bombo" viewBox="0 0 300 300" role="img" aria-label="Muñeco de nieve del sorteo">
+      <defs><clipPath id="clipMuneco"><circle cx="150" cy="204" r="70"/></clipPath></defs>
+      <ellipse cx="150" cy="290" rx="120" ry="11" fill="#fff" opacity=".85"/>
+      <g class="mueve" style="transform-origin:150px 288px">
+        <path d="M70 186 L26 146 M42 160 L24 164 M42 160 L42 140 M230 186 L274 146 M258 160 L276 164 M258 160 L258 140" stroke="#6b4526" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <circle cx="150" cy="204" r="88" fill="#fff"/><circle cx="150" cy="204" r="72" fill="#174766"/>
+        <g clip-path="url(#clipMuneco)"><g class="gira" style="transform-origin:150px 204px">${bolitas(nBalls,150,204,60,cols)}</g><path d="M76 250 q74 22 148 0 v40 h-148z" fill="#e9f5fd" opacity=".85"/></g>
+        <path d="M100 164 a66 66 0 0 1 34 -22" stroke="#fff" stroke-width="6" fill="none" opacity=".35" stroke-linecap="round"/>
+        <circle cx="150" cy="86" r="48" fill="#fff"/>
+        <circle cx="133" cy="78" r="5" fill="#123a57"/><circle cx="167" cy="78" r="5" fill="#123a57"/><path d="M150 86 L190 96 L150 98Z" fill="#f28a2e"/>
+        <path d="M130 106 q18 14 36 4" stroke="#123a57" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="120" cy="96" r="7" fill="#f7b9a8" opacity=".7"/>
+        <path d="M106 114 Q150 142 194 114 L200 130 Q150 160 100 130Z" fill="#e4573d"/><path d="M176 134 l22 -6 l12 44 l-22 6z" fill="#e4573d"/><path d="M181 152 l22 -6 M185 166 l22 -6" stroke="#ffd9a0" stroke-width="5"/>
+        <rect x="100" y="42" width="100" height="11" rx="5" fill="#123a57"/><rect x="118" y="2" width="64" height="44" rx="5" fill="#123a57"/><rect x="118" y="32" width="64" height="10" fill="#e4573d"/>
+      </g></svg>`;
+  }
+  if(t==='dulces'){
+    // Casita de jengibre
+    const cols=['#ff9fc4','#9fe3d0','#ffd98a','#ffffff','#e0457b','#b9a2ec'];
+    const baston=(x,k)=>`<g transform="translate(${x} 288) scale(${k} 1)" fill="none"><path d="M0 0 V-88 a14 14 0 0 1 28 0" stroke="#fff" stroke-width="13" stroke-linecap="round"/><path d="M0 0 V-88 a14 14 0 0 1 28 0" stroke="#e0457b" stroke-width="13" stroke-dasharray="9 12"/></g>`;
+    let tejas=''; [[92,120],[116,96],[184,96],[208,120],[68,144],[232,144]].forEach(([x,y],i)=>{ tejas+=`<circle cx="${x}" cy="${y}" r="7" fill="${cols[i%3]}"/>`; });
+    return `<svg class="bombo" viewBox="0 0 300 300" role="img" aria-label="Casita de jengibre del sorteo">
+      <defs><clipPath id="clipCasita"><path d="M88 276 V200 a62 62 0 0 1 124 0 V276Z"/></clipPath></defs>
+      <ellipse cx="150" cy="180" rx="138" ry="112" fill="#ff9fc4" opacity=".08"/><ellipse cx="150" cy="290" rx="132" ry="10" fill="#fff"/>
+      <g class="mueve" style="transform-origin:150px 288px">
+        <rect x="198" y="48" width="28" height="56" fill="#a8632f"/><path d="M192 50 q4 -12 14 -8 q8 -8 16 0 q12 -2 10 8 q-2 10 -10 6 q-8 8 -16 0 q-12 6 -14 -6z" fill="#fff"/>
+        <path d="M62 140 H238 V288 H62Z" fill="#b8733a"/><path d="M150 44 L262 158 H38Z" fill="#8a4f24"/>
+        <path d="M150 34 L276 160 q-6 14 -16 2 q-6 18 -16 -2 q-8 12 -16 -4 L150 78 L72 156 q-8 16 -16 4 q-10 20 -16 2 q-10 12 -16 -2Z" fill="#fff"/>${tejas}
+        <path d="M82 282 V200 a68 68 0 0 1 136 0 V282Z" fill="#fff"/><path d="M88 276 V200 a62 62 0 0 1 124 0 V276Z" fill="#4a1836"/>
+        <g clip-path="url(#clipCasita)"><g class="gira" style="transform-origin:150px 208px">${bolitas(nBalls,150,208,54,cols)}</g><path d="M80 262 q70 14 140 0 v20 h-140z" fill="#fff" opacity=".85"/></g>
+        <path d="M150 52 l5 10 11 1 -8 8 2 11 -10 -5 -10 5 2 -11 -8 -8 11 -1z" fill="#e0457b"/>
+        ${baston(38,1)}${baston(262,-1)}
+      </g></svg>`;
+  }
+  if(t==='chimenea'){
+    // Chimenea encendida: los nombres saltan sobre la repisa
+    const cols=['#f59a3c','#fff7ec','#7fa05e','#d9552a','#ffd27a'];
+    let lad=''; for(let f=0;f<9;f++) for(let c=0;c<6;c++){ const x=46+c*38-(f%2?19:0), a=Math.max(46,x), b=Math.min(254,x+35); if(b-a>4) lad+=`<rect x="${a}" y="${128+f*18}" width="${b-a}" height="15" rx="2" fill="${(f*3+c)%4?'#8f4630':'#a3553a'}"/>`; }
+    const calcetin=(x,k)=>`<g transform="translate(${x} 122)"><path d="M-11 8 h22 v28 q0 6 6 9 l8 4 q7 4 3 11 q-3 5 -11 3 l-20 -6 q-8 -3 -8 -12z" fill="${k}"/><rect x="-14" y="0" width="28" height="13" rx="5" fill="#fff7ec"/><path d="M-11 22 h22" stroke="#fff7ec" stroke-width="3"/></g>`;
+    return `<svg class="bombo" viewBox="0 0 300 300" role="img" aria-label="Chimenea del sorteo">
+      <ellipse cx="150" cy="190" rx="142" ry="112" fill="#f59a3c" opacity=".12"/>
+      <g class="salta">${enSitios([[90,88],[122,86],[154,88],[186,86],[216,88],[106,62],[138,60],[170,62],[202,60],[122,36],[154,34],[186,36]],cols,14)}</g>
+      <rect x="42" y="124" width="216" height="166" fill="#5e2c1d"/>${lad}
+      <path d="M88 290 V232 a62 52 0 0 1 124 0 V290Z" fill="#1c0f0b" stroke="#d9b98a" stroke-width="6"/>
+      <g class="mueve" style="transform-origin:150px 284px"><path d="M150 188 Q186 226 178 256 Q174 282 150 282 Q126 282 122 256 Q118 240 132 224 Q136 236 142 236 Q138 210 150 188Z" fill="#e8622a"/><path d="M152 218 Q172 244 168 262 Q164 280 150 280 Q136 280 134 262 Q133 250 142 242 Q146 250 150 248 Q147 232 152 218Z" fill="#f9a83c"/><path d="M151 246 Q162 260 159 270 Q156 279 150 279 Q142 279 142 268 Q143 256 151 246Z" fill="#ffe08a"/></g>
+      <rect x="108" y="272" width="84" height="11" rx="5" fill="#7a4e2a" transform="rotate(5 150 277)"/><rect x="108" y="272" width="84" height="11" rx="5" fill="#94613a" transform="rotate(-5 150 277)"/>
+      <rect x="26" y="102" width="248" height="22" rx="5" fill="#a8743f"/><rect x="26" y="102" width="248" height="7" rx="3.5" fill="#c48f56"/><rect x="30" y="286" width="240" height="10" rx="4" fill="#a8743f"/>
+      ${calcetin(66,'#c93f2b')}${calcetin(146,'#55783a')}${calcetin(222,'#c93f2b')}
+    </svg>`;
+  }
+  if(t==='belen'){
+    // Portal: los nombres giran en el cielo alrededor de la estrella
+    const cols=['#f0cf7a','#ffffff','#8fd0c4','#e59b5a','#fff0bf'], n=Math.max(1,nBalls);
+    const cielo=Array.from({length:n},(_,i)=>{ const a=i*2*Math.PI/n, r=i%2?118:92; return bola(+(150+Math.cos(a)*r).toFixed(1),+(140+Math.sin(a)*r).toFixed(1),cols[i%cols.length],i,10); }).join('');
+    return `<svg class="bombo" viewBox="0 0 300 300" role="img" aria-label="Portal de Belén del sorteo">
+      <g class="gira" style="transform-origin:150px 140px">${cielo}</g>
+      <path d="M150 52 L92 206 H208Z" fill="#fff0bf" opacity=".16"/>
+      <path d="M6 292 Q70 244 150 250 T294 292Z" fill="#c4935a"/><path d="M6 292 Q90 266 150 268 T294 292Z" fill="#d9ac70"/>
+      <path d="M78 172 H222 V282 H78Z" fill="#3a2414"/><path d="M96 180 H204 V282 H96Z" fill="#f0cf7a" opacity=".22"/>
+      <rect x="74" y="164" width="13" height="120" fill="#8a5a2c"/><rect x="213" y="164" width="13" height="120" fill="#8a5a2c"/>
+      <path d="M150 112 L250 180 L240 192 L150 132 L60 192 L50 180Z" fill="#a8743f"/><path d="M150 132 L222 180 H78Z" fill="#5a3a1a"/>
+      <path d="M122 206 q-24 10 -22 76 h44 q2 -66 -22 -76z" fill="#3f7fb5"/><circle cx="122" cy="212" r="14" fill="#3f7fb5"/><circle cx="124" cy="214" r="9" fill="#f3cba5"/>
+      <path d="M180 196 q-24 10 -22 86 h44 q2 -76 -22 -86z" fill="#9c5b34"/><circle cx="180" cy="202" r="13" fill="#6b4526"/><circle cx="178" cy="203" r="9" fill="#f3cba5"/><path d="M170 206 q8 14 16 0 q0 16 -8 16 t-8 -16z" fill="#6b4526"/><path d="M204 282 V206 a7 7 0 0 0 -14 0" stroke="#d9ac70" stroke-width="4" fill="none"/>
+      <circle cx="150" cy="256" r="22" fill="#fff0bf" opacity=".35"/><path d="M128 262 H172 L164 282 H136Z" fill="#a8743f"/><path d="M130 264 l12 18 M170 264 l-12 18" stroke="#6b4526" stroke-width="3"/><ellipse cx="150" cy="260" rx="19" ry="8" fill="#fff"/><circle cx="139" cy="256" r="7" fill="#f3cba5"/>
+      <g class="mueve" style="transform-origin:150px 74px"><circle cx="150" cy="74" r="34" fill="#f0cf7a" opacity=".2"/><path d="M150 30 L158 64 L186 74 L158 84 L150 124 L142 84 L114 74 L142 64Z" fill="#fff0bf"/><path d="M150 50 L155 69 L172 74 L155 79 L150 98 L145 79 L128 74 L145 69Z" fill="#f0cf7a"/></g>
+    </svg>`;
+  }
   // Navidad (noche dorada): adorno gigante colgando
   const cols=['#e5c07b','#fbf8f1','#8fa9d6','#b08a3e','#f3dfae','#5b7bb5','#ffffff'];
   let puntos=''; for(let i=0;i<9;i++){ const x=70+i*20, y=148-Math.sin((x-50)/200*Math.PI)*16; puntos+=`<circle cx="${x}" cy="${y}" r="3" fill="#e5c07b"/>`; }
@@ -1803,7 +2021,7 @@ async function correr(s, anio, pares, simulacion, reemplaza){
   busy=false;
   if(!simulacion) subir();
   if(!fallos.length){
-    const em={navidad:'✨',reyes:'👑',invierno:'❄️'}[temaDe(s)];
+    const em=TEMA_APP[temaDe(s)].em;
     $('#st').textContent = simulacion ? `${em} Así quedará el día del sorteo ${em}` : `✉️ ${ok} cartas entregadas`;
     $('#st').insertAdjacentHTML('beforebegin','<div class="feliz">'+TT.fiesta+'</div>');
     nevada(); villancico();
@@ -1835,8 +2053,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rs=()=>{ W=c.width=innerWidth*devicePixelRatio; H=c.height=innerHeight*devicePixelRatio; c.style.width=innerWidth+'px'; c.style.height=innerHeight+'px'; };
   rs(); addEventListener('resize',rs);
   for(let i=0;i<70;i++) f.push({x:Math.random(),y:Math.random(),r:Math.random()*2.2+.8,s:Math.random()*.0012+.0005,d:Math.random()*Math.PI*2});
-  const PAL={navidad:['rgba(255,255,255,.6)'], reyes:['rgba(255,214,102,.7)','rgba(255,255,255,.55)'], invierno:['rgba(230,246,255,.7)','rgba(95,211,176,.55)','rgba(255,255,255,.6)']};
-  function step(){ x.clearRect(0,0,W,H); const pal=PAL[document.body.classList.contains('reyes')?'reyes':document.body.classList.contains('invierno')?'invierno':'navidad']; let k=0;
+  function step(){ x.clearRect(0,0,W,H); const pal=TEMA_APP[temaPuesto].nieve; let k=0;
     for(const p of f){ x.fillStyle=pal[(k++)%pal.length]; if(!reduce){ p.y+=p.s; p.d+=.01; p.x+=Math.sin(p.d)*.0004; if(p.y>1.02){p.y=-.02;p.x=Math.random();} }
       x.beginPath(); x.arc(p.x*W,p.y*H,p.r*devicePixelRatio,0,7); x.fill(); }
     if(!reduce) requestAnimationFrame(step); }
@@ -1846,9 +2063,7 @@ function nevada(){
   if(reduce) return;
   const c=$('#confetti'), x=c.getContext('2d'), dpr=devicePixelRatio;
   c.width=innerWidth*dpr; c.height=innerHeight*dpr; c.style.width=innerWidth+'px'; c.style.height=innerHeight+'px';
-  const t=temaActual(), conf=false;
-  const formas= t==='reyes' ? ['★','✦','✧'] : t==='invierno' ? ['❄','❅','✦','❆','✧'] : ['✦','✧','★','❄','✦','✧','❅'];
-  const paleta= t==='invierno' ? ['#5fd3b0','#e6f6ff','#9b7fd1','#ffffff'] : t==='reyes' ? ['#ffd666','#e9b44c','#ffffff'] : ['#e5c07b','#f3dfae','#ffffff'];
+  const {formas,paleta}=TEMA_APP[temaActual()], conf=false;
   const P=[]; for(let i=0;i<70;i++) P.push({x:Math.random()*c.width, y:-Math.random()*c.height*0.7-20*dpr, s:(Math.random()*10+9)*dpr,
     vy:(Math.random()*1.4+1.1)*dpr, d:Math.random()*6.28, vd:Math.random()*.03+.01, r:Math.random()*6.28, vr:(Math.random()-.5)*.03,
     ch:formas[i%formas.length], col: paleta[i%paleta.length], a:Math.random()*.4+.6});

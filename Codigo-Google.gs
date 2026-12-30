@@ -15,7 +15,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.11';
+const VERSION = '3.12';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -356,6 +356,12 @@ const TEMAS = {
   navidad: { emoji: '✨', titulo: 'Amigo invisible', fondo: '#14213d', cab: '#1d2d50', cabTexto: '#e5c07b', acento: '#e5c07b', claro: '#c9d3e6', papel: '#fbf8f1', tinta: '#1d2d50', nombre: '#b08a3e', fiesta: '¡Feliz Navidad!' },   // Noche dorada
   reyes:   { emoji: '👑', titulo: 'Amigo invisible de Reyes', fondo: '#211a44', cab: '#6b3fa0', acento: '#e9b44c', claro: '#ffd666', papel: '#fbf6ff', tinta: '#2a1840', fiesta: '¡Felices Reyes!' },
   invierno:{ emoji: '❄️', titulo: 'Amigo invisible de invierno', fondo: '#0b1530', cab: '#132147', cabTexto: '#8fe8cf', acento: '#5fd3b0', claro: '#e6f6ff', papel: '#eef4ff', tinta: '#0b1530', nombre: '#2f8f7a', fiesta: '¡Feliz invierno!' },   // Aurora boreal
+  papanoel:{ emoji: '🎅', titulo: 'Amigo invisible', fondo: '#6d1220', cab: '#a3202f', acento: '#f4c95d', claro: '#fff0d0', papel: '#fff8f3', tinta: '#4a0f18', nombre: '#a3202f', fiesta: '¡Feliz Navidad!' },
+  bosque:  { emoji: '🎄', titulo: 'Amigo invisible', fondo: '#0f3324', cab: '#1f6b3f', acento: '#e8b84b', claro: '#f6e7b0', papel: '#f7faf2', tinta: '#12301f', nombre: '#1f6b3f', fiesta: '¡Feliz Navidad!' },
+  muneco:  { emoji: '⛄', titulo: 'Amigo invisible', fondo: '#1d5077', cab: '#1d5f8f', acento: '#ffb066', claro: '#e4f2fc', papel: '#f6fbff', tinta: '#123a57', nombre: '#1d5f8f', fiesta: '¡Feliz Navidad!' },
+  dulces:  { emoji: '🍬', titulo: 'Amigo invisible', fondo: '#5c1f45', cab: '#b02e66', acento: '#ff9fc4', claro: '#ffe3ef', papel: '#fff6fa', tinta: '#4a1836', nombre: '#b02e66', fiesta: '¡Dulce Navidad!' },
+  chimenea:{ emoji: '🧦', titulo: 'Amigo invisible', fondo: '#2b1d18', cab: '#a5421a', acento: '#f59a3c', claro: '#ffd9a0', papel: '#fff7ec', tinta: '#3a241a', nombre: '#a5421a', fiesta: '¡Feliz Navidad!' },
+  belen:   { emoji: '🌟', titulo: 'Amigo invisible', fondo: '#0d3b45', cab: '#14606e', acento: '#f0cf7a', claro: '#fff0bf', papel: '#fdf8ec', tinta: '#0e3640', nombre: '#8d5a1b', fiesta: '¡Feliz Navidad!' },
 };
 const tema = s => TEMAS[opciones(s).tema] || TEMAS.navidad;
 
@@ -1060,9 +1066,10 @@ function hacerTareas() {
       let v = null; try { v = recordatorioVispera(d, s); } catch (e) {}
       if (v && !v.pendientes) conDatos(dd => { const ss = buscarSorteo(dd, s.id); if (ss.vispera && ss.vispera.cuando === vp.cuando) { ss.vispera.hecho = ahoraISO(); ss.vispera.enviados = v.enviados; } });
     }
-    // 4) "¿Qué regalaste?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo
-    const hr = registroActual(s), cr = cuandoRegalo(s);
-    if (hr && cr && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr) && !regaloPedido(s, hr)) { try { encuestaRegalo(s.id); } catch (e) {} }
+    // 4) "¿Qué regalaste?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo.
+    // Se puede apagar en cada sorteo; si se enciende cuando esa hora ya ha pasado, no sale solo
+    const er = s.encuestaRegalo || {}, hr = registroActual(s), cr = cuandoRegalo(s);
+    if (er.activo !== false && hr && cr && cr > Date.parse(er.desde || 0) && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr) && !regaloPedido(s, hr)) { try { encuestaRegalo(s.id); } catch (e) {} }
     // 5) "¿Quién te ha regalado?": al día siguiente del reparto. Si se activa cuando esa hora ya ha pasado, no sale solo
     const ad = s.adivinar, ha = registroActual(s), cuando = cuandoAdivinar(s);
     if (ad && ad.activo && ha && !(ha.adivina && ha.adivina.hecho) && cuando && cuando <= ahora && cuando > ahora - 3 * 24 * 3600 * 1000 && cuando > Date.parse(ad.desde || 0)) { try { enviarAdivinar(s.id); } catch (e) {} }
