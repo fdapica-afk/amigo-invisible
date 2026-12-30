@@ -4,7 +4,7 @@
  * Pega este código en script.google.com estando dentro del Gmail del sorteo.
  * Guarda los datos en Google Drive, envía todos los correos desde ese Gmail,
  * atiende el cuestionario y la página "rasca y descubre", y hace las tareas
- * automáticas (recordatorios, sorteos programados, "¿qué regalaste?"...).
+ * automáticas (recordatorios, sorteos programados, "¿qué te regalaron?"...).
  *
  * Para actualizar basta con pulsar "Actualizar Google" en la app: coge este archivo de GitHub.
  * Solo si hay que pegarlo a mano:
@@ -15,7 +15,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.12';
+const VERSION = '3.13';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -107,7 +107,7 @@ const PUBLICAS = {
   preguntar:    p => preguntar(p.k, p.texto),
   pregunta:     p => verPregunta(p.k, p.q),
   contestar:    p => contestar(p.k, p.q, p.texto),
-  regalo:       p => guardarRegalo(p.k, p.que),
+  recibido:     p => guardarRecibido(p.k, p.que, p.gusto),
   asistencia:   p => guardarAsistencia(p.k, p.r),
   juego:        p => datosJuego(p.k),
   adivinar:     p => adivinar(p.k, p.quien),
@@ -240,7 +240,7 @@ function mezclar(actual, nuevo) {
     });
     const sa = sAct[s.id]; if (!sa) return;
     (s.recordatorios || []).forEach(r => { const ra = (sa.recordatorios || []).find(x => x.fecha === r.fecha); if (ra && ra.hecho) { r.hecho = ra.hecho; r.enviados = ra.enviados; } });
-    const pedido = (sa.encuestaRegalo || {}).hecho;   // cuándo salió "¿qué regalaste?": lo apunta Google
+    const pedido = (sa.encuestaRegalo || {}).hecho;   // cuándo salió "¿qué te regalaron?": lo apunta Google
     if (pedido && pedido > ((s.encuestaRegalo || {}).hecho || '')) s.encuestaRegalo = Object.assign({}, s.encuestaRegalo || {}, { hecho: pedido });
     if (s.vispera && sa.vispera && sa.vispera.hecho && s.vispera.cuando === sa.vispera.cuando) s.vispera.hecho = sa.vispera.hecho;
     if (sa.asistenciaPreguntada && !s.asistenciaPreguntada) s.asistenciaPreguntada = sa.asistenciaPreguntada;
@@ -378,14 +378,17 @@ function boton(t, url, texto, color) {
   return '<a href="' + esc(url) + '" style="display:inline-block;background:' + (color || t.cab) + ';color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:12px;font-family:Arial,sans-serif;font-size:17px;margin:4px">' + texto + '</a>';
 }
 
-/* Gustos de una persona: ideas + cuestionario + edad + regalos de otros años */
-function pistas(p, anio) {
+/* Gustos de una persona: ideas + cuestionario + edad + regalos de otros años (los de este año no se enseñan a nadie).
+   A quien le hizo uno de esos regalos no se le dice si gustó */
+function pistas(p, anio, s, gid) {
+  const loHizo = r => { const h = (s.historial || []).find(x => x.anio === r.anio); return !!h && dec(h.enc, s.salt)[gid] === p.id; };
+  const opinion = r => { const o = GUSTOS.find(x => x.k === r.gusto); return o && !loHizo(r) ? ' (' + o.otro + ')' : ''; };
   const ideas = listaIdeas(p.ideas);
   const resumen = ((p.respuestas && p.respuestas.lista) || []).filter(r => r && r.a);
   const extra = [];
   if (p.edad) extra.push({ q: 'Edad', a: p.edad + ' años' });
   const previos = (p.regalos || []).filter(r => r.anio < anio && r.que).sort((a, b) => b.anio - a.anio);
-  if (previos.length) extra.push({ q: 'Regalos de otros años (para no repetir)', a: previos.map(r => soloAnio(r.anio) + ': ' + r.que).join('\n') });
+  if (previos.length) extra.push({ q: 'Regalos de otros años (para no repetir)', a: previos.map(r => soloAnio(r.anio) + ': ' + r.que + opinion(r)).join('\n') });
   return { ideas: ideas, resumen: extra.concat(resumen) };
 }
 function pistasHTML(t, pk) {
@@ -519,7 +522,7 @@ function correoResultado(d, s, h, pid) {
   const t = tema(s), op = opciones(s), ev = s.evento || {};
   const k = secretoDe(s.id, p.id);
   const urlVer = enlacePagina(d, 'amigo.html', { k: k });
-  const pk = pistas(a, h.anio);
+  const pk = pistas(a, h.anio, s, p.id);
   const v = { nombre: p.nombre, sorteo: s.nombre, fecha: fechaTexto(ev), lugar: ev.lugar || 'por decidir', presupuesto: presupuestoTexto(ev) };
   let tpl = String(ev.mensaje || '');
   const cambio = h.repetido ? 'El sorteo se ha repetido. Este correo sustituye al anterior: el amigo invisible que tenías ya no vale.'
@@ -706,15 +709,15 @@ function avisarCambios(sid, pid) {
   const t = tema(s), url = enlacePagina(d, 'amigo.html', { k: secretoDe(s.id, g.id), m: 'ver' });
   const rasca = opciones(s).rasca;   // con rasca y descubre, ni el nombre ni los gustos van en el correo
   correo(g.email, '📝 Tu amigo invisible ha actualizado sus gustos · ' + s.nombre,
-    'Hola ' + g.nombre + ', ' + (rasca ? 'tu amigo invisible ha actualizado sus gustos. Míralos aquí: ' + url : a.nombre + ' ha actualizado sus gustos:\n\n' + pistasTexto(pistas(a, h.anio))),
+    'Hola ' + g.nombre + ', ' + (rasca ? 'tu amigo invisible ha actualizado sus gustos. Míralos aquí: ' + url : a.nombre + ' ha actualizado sus gustos:\n\n' + pistasTexto(pistas(a, h.anio, s, g.id))),
     marco(t, '📝 ¡Novedades!', esc(s.nombre), '¡Hola <b>' + esc(g.nombre) + '</b>!<br><br>' +
-      (rasca ? 'Tu amigo invisible ha actualizado sus gustos. Rasca y míralos en tu página.<br><br>' : '<b>' + esc(a.nombre) + '</b>, tu amigo invisible, ha actualizado sus gustos. Así quedan ahora:' + pistasHTML(t, pistas(a, h.anio)) + '<br>') + boton(t, url, '🎁 Ver su página')));
+      (rasca ? 'Tu amigo invisible ha actualizado sus gustos. Rasca y míralos en tu página.<br><br>' : '<b>' + esc(a.nombre) + '</b>, tu amigo invisible, ha actualizado sus gustos. Así quedan ahora:' + pistasHTML(t, pistas(a, h.anio, s, g.id)) + '<br>') + boton(t, url, '🎁 Ver su página')));
   props.setProperty(clave, String(Date.now()));
   limpiarEnviados(false);
 }
 
 /* ============================================================
-   PÁGINA DEL AMIGO INVISIBLE (rasca, preguntas, qué regalaste)
+   PÁGINA DEL AMIGO INVISIBLE (rasca, preguntas, qué te regalaron)
    ============================================================ */
 function datosAmigo(k) {
   const d = leer(), r = porSecreto(d, k);
@@ -729,13 +732,13 @@ function datosAmigo(k) {
     .map(q => ({ texto: q.texto, respuesta: q.resp || '', fecha: q.f }));
   const recibidas = idsPreguntas('qr_' + p.id + '_' + h.anio).map(id => Object.assign({ id: id }, leerPregunta(id) || {})).filter(q => q.texto)
     .map(q => ({ id: q.id, texto: q.texto, respuesta: q.resp || '' }));
-  const regalo = a && (a.regalos || []).find(x => x.anio === h.anio);
+  const recibido = (p.regalos || []).find(x => x.anio === h.anio && x.mio) || {};
   return Object.assign(base, {
     anio: soloAnio(h.anio), amigo: a ? a.nombre : null, revelado: !!(h.leidos && h.leidos[p.id]),
     evento: { fecha: fechaTexto(ev), lugar: ev.lugar || 'por decidir', presupuesto: presupuestoTexto(ev) },
-    pistas: a ? pistas(a, h.anio) : { ideas: [], resumen: [] },
+    pistas: a ? pistas(a, h.anio, s, p.id) : { ideas: [], resumen: [] },
     rasca: op.rasca, preguntasActivas: op.preguntas, preguntas: preguntas, recibidas: recibidas, maxPreguntas: MAX_PREGUNTAS,
-    regalo: regalo ? regalo.que : '',
+    recibido: { abierto: recibidoAbierto(s, h), que: recibido.que || '', gusto: recibido.gusto || '', opciones: GUSTOS.map(o => ({ k: o.k, t: o.t })) },
     juego: juegoAbierto(s, h) && juegoEmpezado(h),
     asistencia: asisteEsteAnio(p, h.anio), amigoAsiste: a ? asisteEsteAnio(a, h.anio) : '',
   });
@@ -902,15 +905,28 @@ function recordatorioVispera(d, s) {
   });
 }
 
-/* ---------- "¿Qué regalaste?" ---------- */
-function guardarRegalo(k, que) {
-  que = String(que || '').trim().slice(0, 300);
-  if (!que) throw new Error('Escribe qué regalaste');
+/* ---------- "¿Qué te regalaron?" ----------
+   Cada uno apunta lo que recibió y si le gustó. Se guarda en su ficha y solo lo ve quien le regale otro año.
+   t: lo que elige en la página · otro: cómo lo lee quien le regale después */
+const GUSTOS = [
+  { k: 'encanto',  t: '😍 ¡Me encantó!',                  otro: '😍 le encantó' },
+  { k: 'gusto',    t: '😊 Me gustó',                      otro: '😊 le gustó' },
+  { k: 'otra',     t: '🙂 Bien, pero prefería otra cosa', otro: '🙂 bien, pero prefería otra cosa' },
+  { k: 'repetido', t: '🔁 Ya lo tenía o tuve que cambiarlo', otro: '🔁 ya lo tenía o tuvo que cambiarlo' },
+  { k: 'no',       t: '😅 No era para mí',                otro: '😅 no era de su estilo' },
+];
+/* Se abre después del reparto (o si el correo se ha enviado a mano antes) */
+function recibidoAbierto(s, h) { return repartoHecho(s, h) || regaloPedido(s, h) || !!PROPS().getProperty('masivo_regalo_' + s.id); }
+function guardarRecibido(k, que, gusto) {
+  que = String(que || '').trim().slice(0, 1000);
+  if (!que) throw new Error('Escribe qué te regalaron');
   conDatos(d => {
     const r = porSecreto(d, k); if (!r) throw new Error('Enlace no válido');
     const h = registroActual(r.s); if (!h) throw new Error('Todavía no hay sorteo');
-    const a = r.s.personas.find(x => x.id === dec(h.enc, r.s.salt)[r.p.id]); if (!a) throw new Error('Persona no encontrada');
-    a.regalos = (a.regalos || []).filter(x => x.anio !== h.anio).concat([{ anio: h.anio, que: que }]);   // no se guarda quién lo regaló
+    if (!recibidoAbierto(r.s, h)) throw new Error('Podrás apuntarlo cuando haya pasado el reparto');
+    const nuevo = { anio: h.anio, que: que, mio: true };   // mio: lo ha escrito quien lo recibió
+    if (GUSTOS.some(o => o.k === gusto)) nuevo.gusto = gusto;
+    r.p.regalos = (r.p.regalos || []).filter(x => x.anio !== h.anio).concat([nuevo]);
   });
   return { ok: true };
 }
@@ -925,14 +941,13 @@ function regaloPedido(s, h) { const f = (s.encuestaRegalo || {}).hecho; return !
 function encuestaRegalo(sid) {
   const d = leer(), s = buscarSorteo(d, sid), h = s && registroActual(s);
   if (!h) throw new Error('Todavía no hay sorteo');
-  const pares = dec(h.enc, s.salt), t = tema(s), rasca = opciones(s).rasca;
-  const res = masivo('regalo', sid, null, participantes(s, h), g => {
-    const a = s.personas.find(x => x.id === pares[g.id]); if (!a) return;
-    const quien = rasca ? 'tu amigo invisible' : a.nombre;   // con rasca y descubre, el nombre no va en el correo
-    const url = enlacePagina(d, 'amigo.html', { k: secretoDe(s.id, g.id), m: 'regalo' });
-    correo(g.email, '🎁 ¿Qué le regalaste a ' + quien + '? · ' + s.nombre,
-      'Hola ' + g.nombre + ', cuéntanos qué le regalaste a ' + quien + ' para no repetirlo otro año: ' + url,
-      marco(t, '🎁 ¿Qué regalaste?', esc(s.nombre), '¡Hola <b>' + esc(g.nombre) + '</b>! ' + t.emoji + '<br><br>¿Qué le regalaste a <b>' + esc(quien) + '</b>?<br><br>Apúntalo y, otro año, a quien le toque regalarle lo sabrá para no repetirlo. No se guarda quién lo regaló.<br><br>' + boton(t, url, '✍️ Apuntar mi regalo')));
+  const t = tema(s);
+  const res = masivo('regalo', sid, null, participantes(s, h), p => {
+    const url = enlacePagina(d, 'amigo.html', { k: secretoDe(s.id, p.id), m: 'recibido' });
+    correo(p.email, '🎁 ¿Qué te regalaron? · ' + s.nombre,
+      'Hola ' + p.nombre + ', cuéntanos qué te regalaron y si te gustó, para no repetirlo otro año: ' + url,
+      marco(t, '🎁 ¿Qué te regalaron?', esc(s.nombre), '¡Hola <b>' + esc(p.nombre) + '</b>! ' + t.emoji + '<br><br>Cuéntanos <b>qué te regalaron</b> y si te gustó. Es un minuto.<br><br>Así, quien te regale otro año sabrá qué no repetir y acertará más.<br><br>' + boton(t, url, '✍️ Contarlo') +
+        '<br><br><span style="font-size:13px;color:#7a6a5a">🤫 Puedes ser sincero: quien te ha regalado este año no verá lo que respondas.</span>'));
   });
   if (!res.pendientes) conDatos(dd => { const ss = buscarSorteo(dd, sid); ss.encuestaRegalo = Object.assign({}, ss.encuestaRegalo || {}, { hecho: ahoraISO() }); });
   return res;
@@ -1066,7 +1081,7 @@ function hacerTareas() {
       let v = null; try { v = recordatorioVispera(d, s); } catch (e) {}
       if (v && !v.pendientes) conDatos(dd => { const ss = buscarSorteo(dd, s.id); if (ss.vispera && ss.vispera.cuando === vp.cuando) { ss.vispera.hecho = ahoraISO(); ss.vispera.enviados = v.enviados; } });
     }
-    // 4) "¿Qué regalaste?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo.
+    // 4) "¿Qué te regalaron?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo.
     // Se puede apagar en cada sorteo; si se enciende cuando esa hora ya ha pasado, no sale solo
     const er = s.encuestaRegalo || {}, hr = registroActual(s), cr = cuandoRegalo(s);
     if (er.activo !== false && hr && cr && cr > Date.parse(er.desde || 0) && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr) && !regaloPedido(s, hr)) { try { encuestaRegalo(s.id); } catch (e) {} }
