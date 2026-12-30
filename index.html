@@ -220,8 +220,8 @@ const anioTemporada = () => { const f=new Date(); return f.getMonth()>=6 ? f.get
 const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.11';
-const VERSION_APP = '3.19';   // súbela en cada actualización y también en version.json
+const VERSION_GOOGLE = '3.12';
+const VERSION_APP = '3.20';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -1162,8 +1162,8 @@ function tOpciones(s){
       <button class="btn small" style="margin-top:8px" id="rcBorrar">Quitar recordatorios</button>
     </div>
     <div class="card">
-      <b style="font-size:18px">🎁 ¿Qué regalaste?</b>
-      <p class="note" style="margin-top:4px">Después del reparto, a cada uno le llega un correo para apuntar qué regaló. Otro año, quien le toque esa persona lo verá para no repetir. No se guarda quién lo regaló.</p>
+      <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">🎁 ¿Qué regalaste?</b><div class="pmail" style="white-space:normal">Después del reparto, a cada uno le llega un correo para apuntar qué regaló. Otro año, quien le toque esa persona lo verá para no repetir. No se guarda quién lo regaló.</div></div>
+      <label class="switch" style="margin:0"><input type="checkbox" id="erOn" aria-label="Activar ¿Qué regalaste?" ${(s.encuestaRegalo||{}).activo!==false?'checked':''}><span></span></label></div>
       ${ult?`<p class="note">📊 Han apuntado su regalo: <b>${apuntados} de ${Object.keys(dec(ult.enc,s.salt)).length}</b></p>`:''}
       ${tRegalo(s,ult)}
     </div>
@@ -1224,8 +1224,10 @@ function tOpciones(s){
   const guardarRc=()=>{ s.recordatorios=[0,1,2].map(i=>$('#rc'+i).value).filter(Boolean).map(v=>{ const f=aISO(v), ant=rcs.find(r=>r.fecha===f); return ant||{fecha:f}; }); save(); toast('Recordatorios guardados 🔔'); render(); };
   [0,1,2].forEach(i=>$('#rc'+i).onchange=guardarRc);
   $('#rcBorrar').onclick=()=>{ s.recordatorios=[]; save(); render(); };
+  // "desde" evita que, al encenderlo con el reparto ya pasado, salgan los correos sin avisar
+  $('#erOn').onchange=()=>{ const on=$('#erOn').checked; s.encuestaRegalo=Object.assign({}, s.encuestaRegalo||{}, {activo:on}, on?{desde:new Date().toISOString()}:{}); save(); render(); toast('Guardado'); };
   $('#erYa')?.addEventListener('click', async()=>{
-    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para apuntar qué regaló.'+(repartoPasado(s)?'':' El reparto aún no ha pasado: si lo envías ya, no volverá a salir solo al día siguiente.'),'Enviar')) return;
+    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para apuntar qué regaló.'+(repartoPasado(s)||(s.encuestaRegalo||{}).activo===false?'':' El reparto aún no ha pasado: si lo envías ya, no volverá a salir solo al día siguiente.'),'Enviar')) return;
     toast('✉️ Enviando…'); if(pendiente) await subir();
     try{ const r=await llamar('encuestaRegalo',{sid:s.id}); toast(enviadoA(r,'🎁')); await cargarNube(); render(); }catch(e){ toast('No se pudo enviar: '+String(e.message).slice(0,80)); } });
 }
@@ -1233,16 +1235,17 @@ function tOpciones(s){
 /* ---------- 🎁 ¿Qué regalaste?: lo envía Google solo, a las 11:00 del día siguiente del reparto ---------- */
 function cuandoRegalo(s){ const f=(s.evento||{}).fecha; if(!f) return ''; const d=new Date(f+'T11:00:00'); d.setDate(d.getDate()+1); return d.toISOString(); }
 function tRegalo(s, ult){
-  const f=(s.encuestaRegalo||{}).hecho, hecho=ult && f && f>=(ult.creado||''), c=cuandoRegalo(s), ya=c && new Date(c)<=new Date();
+  const er=s.encuestaRegalo||{}, off=er.activo===false, f=er.hecho, hecho=ult && f && f>=(ult.creado||''), c=cuandoRegalo(s), ya=c && new Date(c)<=new Date();
   const viejo=ult&&ult.creado&&c&&new Date(s.evento.fecha+'T23:59:59')<new Date(ult.creado);
   const antiguo=ESTADO&&ESTADO.version&&esMasNueva(VERSION_GOOGLE,ESTADO.version);
   const txt = hecho ? '✅ Enviado el '+esc(fechaCorta(f))+'.'
+    : off ? (antiguo ? '⚠️ Para que quede apagado de verdad, pulsa antes «🔄 Actualizar Google» en el inicio.' : 'Apagado: este correo no saldrá solo.')
     : !c ? '⚠️ Pon el día del reparto en ✉️ Mensaje y saldrá solo al día siguiente.'
     : viejo ? '⚠️ El día del reparto que hay en ✉️ Mensaje es anterior al sorteo. Corrígelo para que salga solo.'
     : antiguo ? '⚠️ Para que salga solo al día siguiente del reparto, pulsa antes «🔄 Actualizar Google» en el inicio.'
     : !ya ? '⏰ Saldrá solo el <b>'+esc(fechaCorta(c))+'</b>, al día siguiente del reparto.'+(ult?'':' Antes hay que hacer el sorteo.')
     : !ult ? 'Disponible cuando esté hecho el sorteo.'
-    : new Date(c)>new Date(Date.now()-3*24*3600*1000) ? '⏰ Saldrá solo en unos minutos.'
+    : c>(er.desde||'') && new Date(c)>new Date(Date.now()-3*24*3600*1000) ? '⏰ Saldrá solo en unos minutos.'
     : 'El reparto ya pasó. Pulsa el botón para enviarlo.';
   return `<p class="note">${txt}</p>${ult?'<button class="btn block" id="erYa">Enviar ahora</button>':''}`;
 }

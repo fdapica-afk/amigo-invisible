@@ -15,7 +15,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.11';
+const VERSION = '3.12';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -1060,9 +1060,10 @@ function hacerTareas() {
       let v = null; try { v = recordatorioVispera(d, s); } catch (e) {}
       if (v && !v.pendientes) conDatos(dd => { const ss = buscarSorteo(dd, s.id); if (ss.vispera && ss.vispera.cuando === vp.cuando) { ss.vispera.hecho = ahoraISO(); ss.vispera.enviados = v.enviados; } });
     }
-    // 4) "¿Qué regalaste?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo
-    const hr = registroActual(s), cr = cuandoRegalo(s);
-    if (hr && cr && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr) && !regaloPedido(s, hr)) { try { encuestaRegalo(s.id); } catch (e) {} }
+    // 4) "¿Qué regalaste?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo.
+    // Se puede apagar en cada sorteo; si se enciende cuando esa hora ya ha pasado, no sale solo
+    const er = s.encuestaRegalo || {}, hr = registroActual(s), cr = cuandoRegalo(s);
+    if (er.activo !== false && hr && cr && cr > Date.parse(er.desde || 0) && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr) && !regaloPedido(s, hr)) { try { encuestaRegalo(s.id); } catch (e) {} }
     // 5) "¿Quién te ha regalado?": al día siguiente del reparto. Si se activa cuando esa hora ya ha pasado, no sale solo
     const ad = s.adivinar, ha = registroActual(s), cuando = cuandoAdivinar(s);
     if (ad && ad.activo && ha && !(ha.adivina && ha.adivina.hecho) && cuando && cuando <= ahora && cuando > ahora - 3 * 24 * 3600 * 1000 && cuando > Date.parse(ad.desde || 0)) { try { enviarAdivinar(s.id); } catch (e) {} }
