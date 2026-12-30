@@ -15,7 +15,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.13';
+const VERSION = '3.14';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -914,6 +914,7 @@ const GUSTOS = [
   { k: 'otra',     t: '🙂 Bien, pero prefería otra cosa', otro: '🙂 bien, pero prefería otra cosa' },
   { k: 'repetido', t: '🔁 Ya lo tenía o tuve que cambiarlo', otro: '🔁 ya lo tenía o tuvo que cambiarlo' },
   { k: 'no',       t: '😅 No era para mí',                otro: '😅 no era de su estilo' },
+  { k: 'nunca',    t: '🚫 Prefiero que no me regalen esto', otro: '🚫 prefiere que no le regalen esto' },
 ];
 /* Se abre después del reparto (o si el correo se ha enviado a mano antes) */
 function recibidoAbierto(s, h) { return repartoHecho(s, h) || regaloPedido(s, h) || !!PROPS().getProperty('masivo_regalo_' + s.id); }
