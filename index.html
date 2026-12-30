@@ -220,8 +220,8 @@ const anioTemporada = () => { const f=new Date(); return f.getMonth()>=6 ? f.get
 const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.10';
-const VERSION_APP = '3.18';   // súbela en cada actualización y también en version.json
+const VERSION_GOOGLE = '3.11';
+const VERSION_APP = '3.19';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -1124,10 +1124,9 @@ async function programarSorteo(s, anio, cuando, reemplaza){
 /* ---------- Pestaña ⚙️ Opciones del sorteo ---------- */
 function opc(s){ s.opciones = s.opciones || {}; return s.opciones; }
 function tOpciones(s){
-  const o=opc(s), tema=o.tema||'navidad', rcs=s.recordatorios||[], er=s.encuestaRegalo||{}, ult=registroActualApp(s);
+  const o=opc(s), tema=o.tema||'navidad', rcs=s.recordatorios||[], ult=registroActualApp(s);
   const apuntados = ult ? s.personas.filter(p=>(p.regalos||[]).some(r=>r.anio===ult.anio)).length : 0;
   const filaRc=i=>{ const r=rcs[i]||{}; return `<div class="row2" style="align-items:center;margin-top:8px"><input type="datetime-local" id="rc${i}" value="${aLocal(r.fecha)}"><span class="note" style="flex:none;width:110px;margin:0">${r.hecho?'✅ Enviado a '+(r.enviados??'')+(r.enviados===1?' persona':' personas'):r.fecha?'⏰ Pendiente':''}</span></div>`; };
-  const finde = s.evento.fecha ? new Date(s.evento.fecha+'T11:00:00') : null; if(finde) finde.setDate(finde.getDate()+1);
   $('#tabBody').innerHTML = `
     <div class="card" style="border:2px solid var(--gold)">
       <b style="font-size:18px">🎬 Modo reparto</b>
@@ -1166,10 +1165,7 @@ function tOpciones(s){
       <b style="font-size:18px">🎁 ¿Qué regalaste?</b>
       <p class="note" style="margin-top:4px">Después del reparto, a cada uno le llega un correo para apuntar qué regaló. Otro año, quien le toque esa persona lo verá para no repetir. No se guarda quién lo regaló.</p>
       ${ult?`<p class="note">📊 Han apuntado su regalo: <b>${apuntados} de ${Object.keys(dec(ult.enc,s.salt)).length}</b></p>`:''}
-      <label for="erF">Enviar automáticamente el</label>
-      <input type="datetime-local" id="erF" value="${aLocal(er.fecha)||(finde?aLocal(finde.toISOString()):'')}">
-      <p class="note">${er.hecho?'✅ Enviado el '+esc(fechaCorta(er.hecho)):er.fecha?'⏰ Programado':'Elige la fecha y pulsa Guardar.'}</p>
-      <div class="row2"><button class="btn gold" id="erG">Guardar fecha</button><button class="btn" id="erYa">Enviar ahora</button></div>
+      ${tRegalo(s,ult)}
     </div>
     <div class="card">
       <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">🕵️ ¿Quién te ha regalado?</b><div class="pmail" style="white-space:normal">Después del reparto, a cada uno le llega un correo para adivinar quién le ha regalado. Tiene un solo intento, y al final se ve cuántos han acertado, sin nombres ni parejas.</div></div>
@@ -1228,13 +1224,28 @@ function tOpciones(s){
   const guardarRc=()=>{ s.recordatorios=[0,1,2].map(i=>$('#rc'+i).value).filter(Boolean).map(v=>{ const f=aISO(v), ant=rcs.find(r=>r.fecha===f); return ant||{fecha:f}; }); save(); toast('Recordatorios guardados 🔔'); render(); };
   [0,1,2].forEach(i=>$('#rc'+i).onchange=guardarRc);
   $('#rcBorrar').onclick=()=>{ s.recordatorios=[]; save(); render(); };
-  $('#erG').onclick=()=>{ const v=$('#erF').value; if(!v) return toast('Elige día y hora'); s.encuestaRegalo={fecha:aISO(v)}; save(); toast('Guardado ⏰'); render(); };
-  $('#erYa').onclick=async()=>{ if(!ult) return toast('Todavía no hay sorteo');
-    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para apuntar qué regaló.','Enviar')) return;
+  $('#erYa')?.addEventListener('click', async()=>{
+    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para apuntar qué regaló.'+(repartoPasado(s)?'':' El reparto aún no ha pasado: si lo envías ya, no volverá a salir solo al día siguiente.'),'Enviar')) return;
     toast('✉️ Enviando…'); if(pendiente) await subir();
-    try{ const r=await llamar('encuestaRegalo',{sid:s.id}); toast(enviadoA(r,'🎁')); await cargarNube(); render(); }catch(e){ toast('No se pudo enviar: '+String(e.message).slice(0,80)); } };
+    try{ const r=await llamar('encuestaRegalo',{sid:s.id}); toast(enviadoA(r,'🎁')); await cargarNube(); render(); }catch(e){ toast('No se pudo enviar: '+String(e.message).slice(0,80)); } });
 }
 
+/* ---------- 🎁 ¿Qué regalaste?: lo envía Google solo, a las 11:00 del día siguiente del reparto ---------- */
+function cuandoRegalo(s){ const f=(s.evento||{}).fecha; if(!f) return ''; const d=new Date(f+'T11:00:00'); d.setDate(d.getDate()+1); return d.toISOString(); }
+function tRegalo(s, ult){
+  const f=(s.encuestaRegalo||{}).hecho, hecho=ult && f && f>=(ult.creado||''), c=cuandoRegalo(s), ya=c && new Date(c)<=new Date();
+  const viejo=ult&&ult.creado&&c&&new Date(s.evento.fecha+'T23:59:59')<new Date(ult.creado);
+  const antiguo=ESTADO&&ESTADO.version&&esMasNueva(VERSION_GOOGLE,ESTADO.version);
+  const txt = hecho ? '✅ Enviado el '+esc(fechaCorta(f))+'.'
+    : !c ? '⚠️ Pon el día del reparto en ✉️ Mensaje y saldrá solo al día siguiente.'
+    : viejo ? '⚠️ El día del reparto que hay en ✉️ Mensaje es anterior al sorteo. Corrígelo para que salga solo.'
+    : antiguo ? '⚠️ Para que salga solo al día siguiente del reparto, pulsa antes «🔄 Actualizar Google» en el inicio.'
+    : !ya ? '⏰ Saldrá solo el <b>'+esc(fechaCorta(c))+'</b>, al día siguiente del reparto.'+(ult?'':' Antes hay que hacer el sorteo.')
+    : !ult ? 'Disponible cuando esté hecho el sorteo.'
+    : new Date(c)>new Date(Date.now()-3*24*3600*1000) ? '⏰ Saldrá solo en unos minutos.'
+    : 'El reparto ya pasó. Pulsa el botón para enviarlo.';
+  return `<p class="note">${txt}</p>${ult?'<button class="btn block" id="erYa">Enviar ahora</button>':''}`;
+}
 
 /* ---------- 🕵️ ¿Quién te ha regalado? (el juego lo lleva Google: aquí no llega quién ha elegido a quién) ---------- */
 function cuandoAdivinar(s){ const f=(s.evento||{}).fecha; if(!f) return ''; const d=new Date(f+'T'+((s.adivinar||{}).hora||'12:00')+':00'); d.setDate(d.getDate()+1); return d.toISOString(); }

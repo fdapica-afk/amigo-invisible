@@ -15,7 +15,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.10';
+const VERSION = '3.11';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -240,7 +240,8 @@ function mezclar(actual, nuevo) {
     });
     const sa = sAct[s.id]; if (!sa) return;
     (s.recordatorios || []).forEach(r => { const ra = (sa.recordatorios || []).find(x => x.fecha === r.fecha); if (ra && ra.hecho) { r.hecho = ra.hecho; r.enviados = ra.enviados; } });
-    if (s.encuestaRegalo && sa.encuestaRegalo && sa.encuestaRegalo.hecho && s.encuestaRegalo.fecha === sa.encuestaRegalo.fecha) s.encuestaRegalo.hecho = sa.encuestaRegalo.hecho;
+    const pedido = (sa.encuestaRegalo || {}).hecho;   // cuándo salió "¿qué regalaste?": lo apunta Google
+    if (pedido && pedido > ((s.encuestaRegalo || {}).hecho || '')) s.encuestaRegalo = Object.assign({}, s.encuestaRegalo || {}, { hecho: pedido });
     if (s.vispera && sa.vispera && sa.vispera.hecho && s.vispera.cuando === sa.vispera.cuando) s.vispera.hecho = sa.vispera.hecho;
     if (sa.asistenciaPreguntada && !s.asistenciaPreguntada) s.asistenciaPreguntada = sa.asistenciaPreguntada;
     if (sa.votacion && s.votacion && sa.votacion.id === s.votacion.id) {   // los votos los escribe Google
@@ -907,6 +908,14 @@ function guardarRegalo(k, que) {
   });
   return { ok: true };
 }
+/* Sale solo el día siguiente del reparto, a las 11:00. No hay que elegir fecha en cada sorteo */
+function cuandoRegalo(s) {
+  const f = s.evento && s.evento.fecha; if (!f) return 0;
+  const d = new Date(f + 'T11:00:00'); d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+/* Ya se ha enviado en este sorteo (lo enviado en uno anterior no cuenta) */
+function regaloPedido(s, h) { const f = (s.encuestaRegalo || {}).hecho; return !!f && f >= (h.creado || ''); }
 function encuestaRegalo(sid) {
   const d = leer(), s = buscarSorteo(d, sid), h = s && registroActual(s);
   if (!h) throw new Error('Todavía no hay sorteo');
@@ -1051,9 +1060,9 @@ function hacerTareas() {
       let v = null; try { v = recordatorioVispera(d, s); } catch (e) {}
       if (v && !v.pendientes) conDatos(dd => { const ss = buscarSorteo(dd, s.id); if (ss.vispera && ss.vispera.cuando === vp.cuando) { ss.vispera.hecho = ahoraISO(); ss.vispera.enviados = v.enviados; } });
     }
-    // 4) "¿Qué regalaste?"
-    const er = s.encuestaRegalo;
-    if (er && er.fecha && !er.hecho && Date.parse(er.fecha) <= ahora) { try { encuestaRegalo(s.id); } catch (e) {} }
+    // 4) "¿Qué regalaste?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo
+    const hr = registroActual(s), cr = cuandoRegalo(s);
+    if (hr && cr && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr) && !regaloPedido(s, hr)) { try { encuestaRegalo(s.id); } catch (e) {} }
     // 5) "¿Quién te ha regalado?": al día siguiente del reparto. Si se activa cuando esa hora ya ha pasado, no sale solo
     const ad = s.adivinar, ha = registroActual(s), cuando = cuandoAdivinar(s);
     if (ad && ad.activo && ha && !(ha.adivina && ha.adivina.hecho) && cuando && cuando <= ahora && cuando > ahora - 3 * 24 * 3600 * 1000 && cuando > Date.parse(ad.desde || 0)) { try { enviarAdivinar(s.id); } catch (e) {} }
