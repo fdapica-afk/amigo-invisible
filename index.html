@@ -236,8 +236,8 @@ const anioTemporada = () => { const f=new Date(); return f.getMonth()>=6 ? f.get
 const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
-const VERSION_GOOGLE = '3.12';
-const VERSION_APP = '3.20';   // súbela en cada actualización y también en version.json
+const VERSION_GOOGLE = '3.13';
+const VERSION_APP = '3.21';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -918,8 +918,8 @@ async function ajustarSorteo(s, tipo, pid){
   toast(!faltan ? '✓ Sorteo reajustado. Correo enviado a quien cambia.' : '✓ Sorteo reajustado. Algún correo aún no ha salido: Google lo enviará solo en un rato.');
   return true;
 }
-/* El regalo de este año no se enseña hasta que pase el reparto: podría ser el tuyo */
-function regalosVisibles(s,p){ const h=[...s.historial].filter(deTemporada).sort((a,b)=>b.anio-a.anio)[0], tope=repartoPasado(s)?Infinity:h?h.anio:anioTemporada(); return (p.regalos||[]).filter(r=>r.anio<tope); }
+/* Lo de este año no se enseña hasta el sorteo siguiente (podrías ser tú quien lo regaló), y si gustó no se enseña nunca */
+function regalosVisibles(s,p){ const h=[...s.historial].filter(deTemporada).sort((a,b)=>b.anio-a.anio)[0], tope=h?h.anio:Infinity; return (p.regalos||[]).filter(r=>r.anio<tope); }
 function editarPersona(id){
   const s=S(VIEW.id), p=s.personas.find(x=>x.id===id), ini={nombre:p.nombre, email:p.email, ideas:p.ideas||'', edad:p.edad, asiste:asisteDe(p,s)};
   modal(`<h3 style="margin:0 0 4px;font-size:20px">Editar persona</h3>
@@ -1263,9 +1263,9 @@ function tOpciones(s){
       <button class="btn small" style="margin-top:8px" id="rcBorrar">Quitar recordatorios</button>
     </div>
     <div class="card">
-      <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">🎁 ¿Qué regalaste?</b><div class="pmail" style="white-space:normal">Después del reparto, a cada uno le llega un correo para apuntar qué regaló. Otro año, quien le toque esa persona lo verá para no repetir. No se guarda quién lo regaló.</div></div>
-      <label class="switch" style="margin:0"><input type="checkbox" id="erOn" aria-label="Activar ¿Qué regalaste?" ${(s.encuestaRegalo||{}).activo!==false?'checked':''}><span></span></label></div>
-      ${ult?`<p class="note">📊 Han apuntado su regalo: <b>${apuntados} de ${Object.keys(dec(ult.enc,s.salt)).length}</b></p>`:''}
+      <div class="person" style="border:0;padding:0"><div class="pinfo"><b style="font-size:18px">🎁 ¿Qué te regalaron?</b><div class="pmail" style="white-space:normal">Después del reparto, a cada uno le llega un correo para contar qué le regalaron y si le gustó. No lo ve nadie este año: solo quien le regale otro año, para no repetir y acertar más.</div></div>
+      <label class="switch" style="margin:0"><input type="checkbox" id="erOn" aria-label="Activar ¿Qué te regalaron?" ${(s.encuestaRegalo||{}).activo!==false?'checked':''}><span></span></label></div>
+      ${ult?`<p class="note">📊 Han contado qué les regalaron: <b>${apuntados} de ${Object.keys(dec(ult.enc,s.salt)).length}</b></p>`:''}
       ${tRegalo(s,ult)}
     </div>
     <div class="card">
@@ -1328,12 +1328,12 @@ function tOpciones(s){
   // "desde" evita que, al encenderlo con el reparto ya pasado, salgan los correos sin avisar
   $('#erOn').onchange=()=>{ const on=$('#erOn').checked; s.encuestaRegalo=Object.assign({}, s.encuestaRegalo||{}, {activo:on}, on?{desde:new Date().toISOString()}:{}); save(); render(); toast('Guardado'); };
   $('#erYa')?.addEventListener('click', async()=>{
-    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para apuntar qué regaló.'+(repartoPasado(s)||(s.encuestaRegalo||{}).activo===false?'':' El reparto aún no ha pasado: si lo envías ya, no volverá a salir solo al día siguiente.'),'Enviar')) return;
+    if(!await confirmar('¿Enviar ahora?','A cada uno le llegará el correo para contar qué le regalaron.'+(repartoPasado(s)||(s.encuestaRegalo||{}).activo===false?'':' El reparto aún no ha pasado: si lo envías ya, no volverá a salir solo al día siguiente.'),'Enviar')) return;
     toast('✉️ Enviando…'); if(pendiente) await subir();
     try{ const r=await llamar('encuestaRegalo',{sid:s.id}); toast(enviadoA(r,'🎁')); await cargarNube(); render(); }catch(e){ toast('No se pudo enviar: '+String(e.message).slice(0,80)); } });
 }
 
-/* ---------- 🎁 ¿Qué regalaste?: lo envía Google solo, a las 11:00 del día siguiente del reparto ---------- */
+/* ---------- 🎁 ¿Qué te regalaron?: lo envía Google solo, a las 11:00 del día siguiente del reparto ---------- */
 function cuandoRegalo(s){ const f=(s.evento||{}).fecha; if(!f) return ''; const d=new Date(f+'T11:00:00'); d.setDate(d.getDate()+1); return d.toISOString(); }
 function tRegalo(s, ult){
   const er=s.encuestaRegalo||{}, off=er.activo===false, f=er.hecho, hecho=ult && f && f>=(ult.creado||''), c=cuandoRegalo(s), ya=c && new Date(c)<=new Date();
@@ -1479,7 +1479,7 @@ async function verResumen(sid){
     ${ult?fila('✉️ Correos del sorteo '+soloAnio(ult.anio), env+' / '+ids.length, env<ids.length?'Sin confirmar: '+ids.filter(i=>!leLlego(ult,i)).map(i=>s.personas.find(p=>p.id===i)).filter(Boolean).map(p=>esc(p.nombre)).join(', ')+(ult.estado==='enviando'?'. Google los enviará solo.':'. Míralos en 📜 Historial → ✉️.'):''):''}
     ${ult?fila('👀 Lo han abierto', lei+' / '+ids.length, noLei.length?'Sin abrir: '+noLei.map(p=>esc(p.nombre)).join(', '):''):''}
     ${ult?fila('💬 Preguntas anónimas', est?est.preguntas+' ('+est.respondidas+' respondidas)':'…'):''}
-    ${ult?fila('🎁 Han apuntado su regalo', apunt+' / '+ids.length):''}
+    ${ult?fila('🎁 Han contado qué les regalaron', apunt+' / '+ids.length):''}
     ${est&&est.juego?fila('🕵️ Adivinar quién te ha regalado', est.juego.terminado?est.juego.aciertos+' / '+est.juego.jugadas:est.juego.jugadas+' / '+est.juego.total, est.juego.terminado?'Han acertado '+est.juego.aciertos+' de los '+est.juego.jugadas+' que han jugado.':'Han jugado. Los aciertos se ven al final: cuando jueguen todos o el '+esc(fechaCorta(est.juego.fin))+'.'):''}
     ${ult?(()=>{ const ps=ids.map(i=>s.personas.find(p=>p.id===i)).filter(Boolean), v=ps.filter(p=>asisteDe(p,s)==='si'), n=ps.filter(p=>asisteDe(p,s)==='no'); return fila('🙋 Vienen al reparto', v.length+' / '+ps.length, n.length?'No vienen: '+n.map(p=>esc(p.nombre)).join(', '):''); })():''}
     ${ESTADO?fila('📮 Correos que quedan hoy', ESTADO.restantes):''}
@@ -1613,7 +1613,7 @@ function vAjustes(){
     </div>
     <div class="card">
       <b style="font-size:18px">🤖 Tareas automáticas</b>
-      <p class="note">Google envía solo los recordatorios, los sorteos programados y el correo de "¿qué regalaste?", aunque no abras la app.</p>
+      <p class="note">Google envía solo los recordatorios, los sorteos programados y el correo de "¿qué te regalaron?", aunque no abras la app.</p>
       <p class="note" id="estadoG" style="font-size:15px;color:var(--ink)"></p>
       <button class="btn gold block" id="tareasBtn" style="display:none" onclick="activarTareas()">▶ Activar tareas automáticas</button>
       <button class="btn block" id="googleBtn" style="display:none" onclick="actualizarGoogle(this)">🔄 Actualizar Google</button>
