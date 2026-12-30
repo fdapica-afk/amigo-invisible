@@ -4,7 +4,7 @@
  * Pega este código en script.google.com estando dentro del Gmail del sorteo.
  * Guarda los datos en Google Drive, envía todos los correos desde ese Gmail,
  * atiende el cuestionario y la página "rasca y descubre", y hace las tareas
- * automáticas (recordatorios, sorteos programados, "¿qué te regalaron?"...).
+ * automáticas (recordatorios, sorteos programados, el correo de después del reparto...).
  *
  * Para actualizar basta con pulsar "Actualizar Google" en la app: coge este archivo de GitHub.
  * Solo si hay que pegarlo a mano:
@@ -15,7 +15,7 @@
  */
 const CLAVE = 'cambia-esta-clave';
 
-const VERSION = '3.14';
+const VERSION = '3.15';
 const ARCHIVO = 'amigo-invisible-datos.json';
 const MAX_PREGUNTAS = 15;          // por persona y año
 
@@ -131,8 +131,9 @@ function atender(p) {
       case 'enviarCuestionarios': return enviarCuestionarios(p.sid, p.pids || []);
       case 'prueba':            return correoPrueba(p.to, p.sid);
       case 'activarPreguntas':  return activarPreguntas(p.sid);
-      case 'encuestaRegalo':    return encuestaRegalo(p.sid);
-      case 'enviarAdivinar':    return enviarAdivinar(p.sid);
+      case 'encuestaRegalo':    return enviarTrasReparto(p.sid, ['regalo']);     // apps sin actualizar
+      case 'enviarAdivinar':    return enviarTrasReparto(p.sid, ['adivinar']);   // apps sin actualizar
+      case 'enviarTrasReparto': return enviarTrasReparto(p.sid);
       case 'preguntarAsistencia': return preguntarAsistencia(p.sid);
       case 'enviarVotacion':    return enviarVotacion(p.sid);
       case 'plantillas':        return { ok: true, efectivos: cuestionarios(leer()), defecto: CUESTIONARIOS };
@@ -496,8 +497,8 @@ function masivo(tipo, sid, extra, personas, enviarA) {
 }
 const REANUDAR = {
   cuestionarios: r => enviarCuestionarios(r.sid, r.extra), preguntas: r => activarPreguntas(r.sid),
-  asistencia: r => preguntarAsistencia(r.sid), votacion: r => enviarVotacion(r.sid), regalo: r => encuestaRegalo(r.sid),
-  adivinar: r => enviarAdivinar(r.sid),
+  asistencia: r => preguntarAsistencia(r.sid), votacion: r => enviarVotacion(r.sid),
+  reparto: r => enviarTrasReparto(r.sid), regalo: r => enviarTrasReparto(r.sid, ['regalo']), adivinar: r => enviarTrasReparto(r.sid, ['adivinar']),
 };
 function reanudarMasivos() {
   const props = PROPS(), todo = props.getProperties();
@@ -739,7 +740,7 @@ function datosAmigo(k) {
     pistas: a ? pistas(a, h.anio, s, p.id) : { ideas: [], resumen: [] },
     rasca: op.rasca, preguntasActivas: op.preguntas, preguntas: preguntas, recibidas: recibidas, maxPreguntas: MAX_PREGUNTAS,
     recibido: { abierto: recibidoAbierto(s, h), que: recibido.que || '', gusto: recibido.gusto || '', opciones: GUSTOS.map(o => ({ k: o.k, t: o.t })) },
-    juego: juegoAbierto(s, h) && juegoEmpezado(h),
+    juego: juegoAbierto(s, h) && juegoEmpezado(h), jugado: !!leerJugada(s, h, p.id),
     asistencia: asisteEsteAnio(p, h.anio), amigoAsiste: a ? asisteEsteAnio(a, h.anio) : '',
   });
 }
@@ -931,28 +932,9 @@ function guardarRecibido(k, que, gusto) {
   });
   return { ok: true };
 }
-/* Sale solo el día siguiente del reparto, a las 11:00. No hay que elegir fecha en cada sorteo */
-function cuandoRegalo(s) {
-  const f = s.evento && s.evento.fecha; if (!f) return 0;
-  const d = new Date(f + 'T11:00:00'); d.setDate(d.getDate() + 1);
-  return d.getTime();
-}
 /* Ya se ha enviado en este sorteo (lo enviado en uno anterior no cuenta) */
 function regaloPedido(s, h) { const f = (s.encuestaRegalo || {}).hecho; return !!f && f >= (h.creado || ''); }
-function encuestaRegalo(sid) {
-  const d = leer(), s = buscarSorteo(d, sid), h = s && registroActual(s);
-  if (!h) throw new Error('Todavía no hay sorteo');
-  const t = tema(s);
-  const res = masivo('regalo', sid, null, participantes(s, h), p => {
-    const url = enlacePagina(d, 'amigo.html', { k: secretoDe(s.id, p.id), m: 'recibido' });
-    correo(p.email, '🎁 ¿Qué te regalaron? · ' + s.nombre,
-      'Hola ' + p.nombre + ', cuéntanos qué te regalaron y si te gustó, para no repetirlo otro año: ' + url,
-      marco(t, '🎁 ¿Qué te regalaron?', esc(s.nombre), '¡Hola <b>' + esc(p.nombre) + '</b>! ' + t.emoji + '<br><br>Cuéntanos <b>qué te regalaron</b> y si te gustó. Es un minuto.<br><br>Así, quien te regale otro año sabrá qué no repetir y acertará más.<br><br>' + boton(t, url, '✍️ Contarlo') +
-        '<br><br><span style="font-size:13px;color:#7a6a5a">🤫 Puedes ser sincero: quien te ha regalado este año no verá lo que respondas.</span>'));
-  });
-  if (!res.pendientes) conDatos(dd => { const ss = buscarSorteo(dd, sid); ss.encuestaRegalo = Object.assign({}, ss.encuestaRegalo || {}, { hecho: ahoraISO() }); });
-  return res;
-}
+const haContado = (p, h) => (p.regalos || []).some(x => x.anio === h.anio && x.mio);
 
 /* ---------- 🕵️ "¿Quién te ha regalado?" ----------
    Solo se puede jugar cuando el reparto ya ha pasado, y con un único intento (con más se sacaría por descarte).
@@ -966,11 +948,6 @@ const finJuego = h => Date.parse(h.adivina.f) + DIAS_JUEGO * 24 * 3600 * 1000;
 /* El reparto ha pasado, y es el de este sorteo (no una fecha antigua que se quedó puesta al sortear de nuevo) */
 function repartoHecho(s, h) { return repartoPasado(s) && !(h.creado && Date.parse(s.evento.fecha + 'T23:59:59') < Date.parse(h.creado)); }
 function juegoAbierto(s, h) { return !!(s.adivinar && s.adivinar.activo) && repartoHecho(s, h); }
-function cuandoAdivinar(s) {
-  const f = s.evento && s.evento.fecha; if (!f) return 0;
-  const d = new Date(f + 'T' + ((s.adivinar || {}).hora || '12:00') + ':00'); d.setDate(d.getDate() + 1);
-  return d.getTime();
-}
 function recuentoJuego(s, h) {
   const todos = participantes(s, h), jugadas = todos.map(p => leerJugada(s, h, p.id)).filter(Boolean);
   const fin = Date.now() >= finJuego(h) || jugadas.length >= todos.length;
@@ -985,7 +962,7 @@ function datosJuego(k) {
   if (!h || !juegoAbierto(s, h) || !juegoEmpezado(h) || !participantes(s, h).some(x => x.id === p.id)) return Object.assign(base, { cerrado: true });
   const j = leerJugada(s, h, p.id), pares = dec(h.enc, s.salt);
   return Object.assign(base, recuentoJuego(s, h), {
-    anio: soloAnio(h.anio), jugado: !!j, acierto: !!(j && j.ok), elegido: j ? j.nombre : '',
+    anio: soloAnio(h.anio), faltaContar: preguntaRegalo(s) && !haContado(p, h), jugado: !!j, acierto: !!(j && j.ok), elegido: j ? j.nombre : '',
     // Salen todos los del sorteo menos uno mismo, por orden alfabético: la lista no da ninguna pista
     personas: j ? [] : s.personas.filter(x => x.id !== p.id && x.id in pares).map(x => ({ id: x.id, nombre: x.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre)),
   });
@@ -1006,26 +983,58 @@ function adivinar(k, quien) {
   } finally { lock.releaseLock(); }
   return datosJuego(k);
 }
-/* Envía el enlace a quien todavía no ha jugado (la segunda vez sirve de recordatorio) */
-function enviarAdivinar(sid) {
+/* ---------- 📨 Correo de después del reparto ----------
+   Un solo correo con lo que esté encendido en el sorteo: "¿Qué te regalaron?", "¿Quién te ha regalado?" o las dos.
+   A cada uno le pregunta solo lo que le falta, así que enviarlo otra vez sirve de recordatorio. */
+const preguntaRegalo = s => (s.encuestaRegalo || {}).activo !== false;
+const preguntaJuego = s => !!(s.adivinar && s.adivinar.activo);
+/* Sale solo el día siguiente del reparto, a la hora elegida */
+function cuandoTrasReparto(s) {
+  const f = s.evento && s.evento.fecha; if (!f) return 0;
+  const d = new Date(f + 'T' + ((s.adivinar || {}).hora || '12:00') + ':00'); d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function enviarTrasReparto(sid, partes) {
   const d = leer(), s = buscarSorteo(d, sid), h = s && registroActual(s);
   if (!h) throw new Error('Todavía no hay sorteo');
-  if (!s.adivinar || !s.adivinar.activo) throw new Error('El juego está desactivado');
-  if (!juegoAbierto(s, h)) throw new Error('Solo se puede enviar cuando haya pasado el día del reparto');
-  if (juegoEmpezado(h) && recuentoJuego(s, h).terminado) throw new Error('El juego ya ha terminado');
-  if (!juegoEmpezado(h)) {
+  partes = partes || ['regalo', 'adivinar'];
+  // Si hay un envío a medias se sigue ese, para no repetir el correo a quien ya lo tiene
+  const aMedias = ['reparto', 'regalo', 'adivinar'].find(t => PROPS().getProperty('masivo_' + t + '_' + sid));
+  if (aMedias) partes = aMedias === 'reparto' ? ['regalo', 'adivinar'] : [aMedias];
+  const tipo = aMedias || (partes.length > 1 ? 'reparto' : partes[0]);
+  const conRegalo = partes.indexOf('regalo') >= 0 && preguntaRegalo(s);
+  const quiereJuego = partes.indexOf('adivinar') >= 0 && preguntaJuego(s);
+  const conJuego = quiereJuego && juegoAbierto(s, h) && !(juegoEmpezado(h) && recuentoJuego(s, h).terminado);
+  if (!conRegalo && !conJuego) throw new Error(!quiereJuego ? 'Este correo está apagado' : !juegoAbierto(s, h) ? 'Solo se puede adivinar cuando haya pasado el día del reparto' : 'El juego ya ha terminado');
+  if (conJuego && !juegoEmpezado(h)) {
     h.adivina = { f: ahoraISO() };
     conDatos(dd => { const hh = registroActual(buscarSorteo(dd, sid)); if (hh && !juegoEmpezado(hh)) hh.adivina = h.adivina; });
   }
-  const t = tema(s), hasta = fechaTexto({ fecha: Utilities.formatDate(new Date(finJuego(h)), Session.getScriptTimeZone(), 'yyyy-MM-dd') });
-  const res = masivo('adivinar', sid, null, participantes(s, h).filter(p => !leerJugada(s, h, p.id)), p => {
-    const url = enlacePagina(d, 'amigo.html', { k: secretoDe(s.id, p.id), m: 'adivinar' });
-    correo(p.email, '🕵️ ¿Quién te ha regalado? · ' + s.nombre,
-      'Hola ' + p.nombre + ', ¿sabes quién ha sido tu amigo invisible? Tienes un solo intento para adivinarlo: ' + url,
-      marco(t, '🕵️ ¿Quién te ha regalado?', esc(s.nombre), '¡Hola <b>' + esc(p.nombre) + '</b>! ' + t.emoji + '<br><br>¿Sabes quién ha sido tu amigo invisible?<br><br>Elige un nombre y te diremos si has acertado. Piénsalo bien: <b>solo tienes un intento</b>.<br><br>' + boton(t, url, '🕵️ Adivinar') +
-        '<br><br><span style="font-size:13px;color:#7a6a5a">Puedes jugar hasta el ' + esc(hasta) + '. Al final verás en la misma página cuántos han acertado, sin nombres.</span>'));
+  const t = tema(s), hasta = conJuego ? fechaTexto({ fecha: Utilities.formatDate(new Date(finJuego(h)), Session.getScriptTimeZone(), 'yyyy-MM-dd') }) : '';
+  const falta = p => ({ regalo: conRegalo && !haContado(p, h), juego: conJuego && !leerJugada(s, h, p.id) });
+  const res = masivo(tipo, sid, null, participantes(s, h).filter(p => { const f = falta(p); return f.regalo || f.juego; }), p => {
+    const f = falta(p), dos = f.regalo && f.juego, url = m => enlacePagina(d, 'amigo.html', { k: secretoDe(s.id, p.id), m: m });
+    const titulo = dos ? '🎁 ¿Qué te regalaron? ¿Y quién?' : f.regalo ? '🎁 ¿Qué te regalaron?' : '🕵️ ¿Quién te ha regalado?';
+    const nota = x => '<br><br><span style="font-size:13px;color:#7a6a5a">' + x + '</span>', raya = '<div style="border-top:2px dashed ' + t.acento + ';margin:22px 0"></div>';
+    const texto = [], html = [];
+    if (f.regalo) {
+      texto.push('Cuéntanos qué te regalaron y si te gustó, para no repetirlo otro año: ' + url('recibido'));
+      html.push((dos ? '<b style="font-size:20px">1. ¿Qué te regalaron?</b><br>' : '') + 'Cuéntanos <b>qué te regalaron</b> y si te gustó. Así, quien te regale otro año sabrá qué no repetir y acertará más.<br><br>' + boton(t, url('recibido'), '✍️ Contarlo') +
+        nota('🤫 Puedes ser sincero: quien te ha regalado este año no verá lo que respondas.'));
+    }
+    if (f.juego) {
+      texto.push('¿Sabes quién ha sido tu amigo invisible? Tienes un solo intento para adivinarlo: ' + url('adivinar'));
+      html.push((dos ? '<b style="font-size:20px">2. ¿Quién te ha regalado?</b><br>' : '¿Sabes quién ha sido tu amigo invisible?<br><br>') + 'Elige un nombre y te diremos si has acertado. Piénsalo bien: <b>solo tienes un intento</b>.<br><br>' + boton(t, url('adivinar'), '🕵️ Adivinar') +
+        nota('Puedes jugar hasta el ' + esc(hasta) + '. Al final verás en la misma página cuántos han acertado, sin nombres.'));
+    }
+    correo(p.email, titulo + ' · ' + s.nombre, 'Hola ' + p.nombre + '.\n\n' + texto.join('\n\n'),
+      marco(t, titulo, esc(s.nombre), '¡Hola <b>' + esc(p.nombre) + '</b>! ' + t.emoji + '<br><br>' + html.join(raya)));
   });
-  if (!res.pendientes) conDatos(dd => { const hh = registroActual(buscarSorteo(dd, sid)); if (hh && hh.adivina) hh.adivina.hecho = ahoraISO(); });
+  if (!res.pendientes) conDatos(dd => {
+    const ss = buscarSorteo(dd, sid), hh = registroActual(ss);
+    if (conRegalo) ss.encuestaRegalo = Object.assign({}, ss.encuestaRegalo || {}, { hecho: ahoraISO() });
+    if (conJuego && hh && hh.adivina) hh.adivina.hecho = ahoraISO();
+  });
   return res;
 }
 
@@ -1082,13 +1091,15 @@ function hacerTareas() {
       let v = null; try { v = recordatorioVispera(d, s); } catch (e) {}
       if (v && !v.pendientes) conDatos(dd => { const ss = buscarSorteo(dd, s.id); if (ss.vispera && ss.vispera.cuando === vp.cuando) { ss.vispera.hecho = ahoraISO(); ss.vispera.enviados = v.enviados; } });
     }
-    // 4) "¿Qué te regalaron?": al día siguiente del reparto. Un reparto de hace más de 3 días ya no lo manda solo.
-    // Se puede apagar en cada sorteo; si se enciende cuando esa hora ya ha pasado, no sale solo
-    const er = s.encuestaRegalo || {}, hr = registroActual(s), cr = cuandoRegalo(s);
-    if (er.activo !== false && hr && cr && cr > Date.parse(er.desde || 0) && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr) && !regaloPedido(s, hr)) { try { encuestaRegalo(s.id); } catch (e) {} }
-    // 5) "¿Quién te ha regalado?": al día siguiente del reparto. Si se activa cuando esa hora ya ha pasado, no sale solo
-    const ad = s.adivinar, ha = registroActual(s), cuando = cuandoAdivinar(s);
-    if (ad && ad.activo && ha && !(ha.adivina && ha.adivina.hecho) && cuando && cuando <= ahora && cuando > ahora - 3 * 24 * 3600 * 1000 && cuando > Date.parse(ad.desde || 0)) { try { enviarAdivinar(s.id); } catch (e) {} }
+    // 4) Correo de después del reparto. Un reparto de hace más de 3 días ya no lo manda solo, y tampoco lo que se
+    // encienda cuando esa hora ya ha pasado. Lo que ya se haya enviado antes no se repite
+    const hr = registroActual(s), cr = cuandoTrasReparto(s), desde = x => Date.parse((x || {}).desde || 0);
+    if (hr && cr && cr <= ahora && cr > ahora - 3 * 24 * 3600 * 1000 && repartoHecho(s, hr)) {
+      const partes = [];
+      if (preguntaRegalo(s) && cr > desde(s.encuestaRegalo) && !regaloPedido(s, hr)) partes.push('regalo');
+      if (preguntaJuego(s) && cr > desde(s.adivinar) && !(hr.adivina && hr.adivina.hecho)) partes.push('adivinar');
+      if (partes.length) try { enviarTrasReparto(s.id, partes); } catch (e) {}
+    }
   });
   try { reanudarMasivos(); } catch (e) {}
   limpiarEnviados(false);
