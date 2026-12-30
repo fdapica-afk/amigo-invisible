@@ -39,8 +39,10 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
 <body>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div class="w" id="app"></div><div id="aviso" role="status"></div>
+<script src="temas.js"></script>
 <script>
 'use strict';
+const TP = window.TEMAS_PAG || {};   // diseños (temas.js)
 const Q = new URLSearchParams(location.search);
 const TOKEN = Q.get('t') || '', URLG = Q.get('u') || '';
 const app = document.getElementById('app');
@@ -127,7 +129,7 @@ async function guardar(){
     await llamar({accion:'responder', t:TOKEN, raw:r, lista:lista, ideas:ideasTxt});
     raw=r; if(typeof ideasTxt==='string') ideas=ideasTxt; D.anterior=null;
     recuperado=false; base=JSON.stringify([tipo,raw,ideas]); try{ localStorage.removeItem(BORRADOR); }catch(e){}
-    app.innerHTML='<div class="done"><div class="big">'+({reyes:'👑',invierno:'❄️'}[D.tema]||'✨')+'</div><h1>¡Gracias, '+esc(D.nombre)+'!</h1><p class="sub">Tus gustos se han guardado. Tu amigo invisible los recibirá.</p><button class="pick" onclick="formulario()">✏️ Cambiar mis respuestas</button></div>';
+    app.innerHTML='<div class="done"><div class="big">'+((TP[D.tema]||{}).emo||'✨')+'</div><h1>¡Gracias, '+esc(D.nombre)+'!</h1><p class="sub">Tus gustos se han guardado. Tu amigo invisible los recibirá.</p><button class="pick" onclick="formulario()">✏️ Cambiar mis respuestas</button></div>';
     window.scrollTo(0,0); fiesta();
   }catch(e){ b.disabled=false; b.textContent='🎁 Guardar mis gustos'; aviso('No se pudo guardar. Revisa tu conexión e inténtalo otra vez.'); }
 }
@@ -135,8 +137,7 @@ function fiesta(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c=document.getElementById('fx'), x=c.getContext('2d'), dpr=devicePixelRatio||1;
   c.width=innerWidth*dpr; c.height=innerHeight*dpr; c.style.width=innerWidth+'px'; c.style.height=innerHeight+'px';
-  const t=document.body.className||'navidad', forma=t==='reyes'?['★','✦','✧']:t==='invierno'?['❄','❅','✦','❆']:['✦','✧','★','❄'];
-  const cols = t==='invierno' ? ['#5fd3b0','#e6f6ff','#9b7fd1','#ffffff']:t==='reyes'?['#ffd666','#ffffff','#e9b44c']:['#e5c07b','#ffffff','#f3dfae'];
+  const t=document.body.className||'navidad', tp=TP[t]||{}, forma=tp.formas||['✦','✧','★','❄'], cols=tp.cols||['#e5c07b','#ffffff','#f3dfae'];
   const P=[]; for(let i=0;i<60;i++) P.push({x:Math.random()*c.width,y:-Math.random()*c.height*.6,s:(Math.random()*10+9)*dpr,vy:(Math.random()*1.5+1.2)*dpr,d:Math.random()*6.3,r:Math.random()*6.3,ch:forma?forma[i%forma.length]:null,col:cols[i%cols.length]});
   const t0=performance.now();
   (function f(now){ const el=(now-t0)/1000, a=el>4?Math.max(0,1-(el-4)/1.2):1; x.clearRect(0,0,c.width,c.height);

@@ -49,15 +49,17 @@ a{color:#2c7fb8;word-break:break-all}
 <canvas id="fx" aria-hidden="true"></canvas>
 <div class="w" id="app"><h1>🎁</h1><p class="sub">Cargando…</p></div>
 <div class="aviso" id="aviso" role="status"></div>
+<script src="temas.js"></script>
 <script>
 'use strict';
+const TP = window.TEMAS_PAG || {};   // diseños (temas.js)
 const Q = new URLSearchParams(location.search);
 const K = Q.get('k') || '', M = Q.get('m') || 'ver', QID = Q.get('q') || '', URLG = Q.get('u') || '', R = Q.get('r') || '';
 const app = document.getElementById('app');
 const esc = t => String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const enlazar = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g,'<br>');
 const soloAscii = t => t.replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4,'0'));
-const EMO = {navidad:'✨', reyes:'👑', invierno:'❄️'};
+const EMO = Object.fromEntries(Object.entries(TP).map(([k,v]) => [k, v.emo]));
 let D = null;
 function aviso(t){ const el=document.getElementById('aviso'); el.textContent=t; el.style.display='block'; clearTimeout(aviso.t); aviso.t=setTimeout(()=>el.style.display='none',3500); }
 async function llamar(o, aunqueCierre=false){
@@ -250,9 +252,7 @@ function fiesta(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c=document.getElementById('fx'), x=c.getContext('2d'), dpr=devicePixelRatio||1;
   c.width=innerWidth*dpr; c.height=innerHeight*dpr; c.style.width=innerWidth+'px'; c.style.height=innerHeight+'px';
-  const t=document.body.className||'navidad';
-  const forma = t==='reyes' ? ['★','✦','✧'] : t==='invierno' ? ['❄','❅','✦','❆'] : ['✦','✧','★','❄'];
-  const cols = t==='invierno' ? ['#5fd3b0','#e6f6ff','#9b7fd1','#ffffff'] : t==='reyes' ? ['#ffd666','#ffffff','#e9b44c'] : ['#e5c07b','#ffffff','#f3dfae'];
+  const t=document.body.className||'navidad', tp=TP[t]||{}, forma=tp.formas||['✦','✧','★','❄'], cols=tp.cols||['#e5c07b','#ffffff','#f3dfae'];
   const P=[]; for(let i=0;i<60;i++) P.push({x:Math.random()*c.width,y:-Math.random()*c.height*.6,s:(Math.random()*10+9)*dpr,vy:(Math.random()*1.6+1.2)*dpr,d:Math.random()*6.3,r:Math.random()*6.3,ch:forma?forma[i%forma.length]:null,col:cols[i%cols.length]});
   const t0=performance.now();
   (function f(now){ const el=(now-t0)/1000, a=el>4.5?Math.max(0,1-(el-4.5)/1.2):1; x.clearRect(0,0,c.width,c.height);

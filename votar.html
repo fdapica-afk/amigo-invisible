@@ -38,8 +38,10 @@ textarea{width:100%;border:2px solid #e3dccb;border-radius:12px;padding:11px 12p
 </head>
 <body>
 <div class="w" id="app"><h1>🗳️</h1><p class="sub">Cargando…</p></div><div id="aviso" role="status"></div>
+<script src="temas.js"></script>
 <script>
 'use strict';
+const TP = window.TEMAS_PAG || {};   // diseños (temas.js)
 const Q = new URLSearchParams(location.search);
 const TOKEN = Q.get('t') || '', URLG = Q.get('u') || '';
 const app = document.getElementById('app');
