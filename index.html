@@ -237,7 +237,7 @@ const estaTemporada = f => String(f||'') >= anioTemporada()+'-07-01';
 const respondidoEsteAnio = p => estaTemporada(p.respondido);
 const ETIQUETA_TIPO = p => p.cuestionario==='ninos' ? '🧒 Niño/a'+(p.edad?' ('+p.edad+' años)':'') : p.cuestionario==='completo' ? '👩 Mujer' : '👨 Hombre';
 const VERSION_GOOGLE = '3.15';
-const VERSION_APP = '3.23';   // súbela en cada actualización y también en version.json
+const VERSION_APP = '3.24';   // súbela en cada actualización y también en version.json
 function asisteDe(p,s){ const h=registroActualApp(s); return (h && p.asistencia && p.asistencia.anio===h.anio) ? p.asistencia.resp : ''; }
 function asisteTxt(p,s){ const r=asisteDe(p,s); return r==='si'?'🙋 Viene · ':r==='no'?'🚫 No viene · ':r==='nose'?'🤔 No lo sabe · ':''; }
 let ESTADO = null;
@@ -1603,19 +1603,6 @@ function vAjustes(){
       <label for="kTest">Enviar un correo de prueba a</label>
       <div class="row2"><input id="kTest" type="email" inputmode="email" placeholder="tu@correo.com"><button class="btn" style="flex:none" onclick="probarCorreo()">Probar</button></div>
       <p class="note" id="kRes"></p>
-    </div>
-    <div class="card">
-      <b style="font-size:18px">📘 Cómo conectarlo (una sola vez)</b>
-      <ol class="steps">
-        <li>Entra con el <b>Gmail del sorteo</b> en <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> y pulsa <b>Nuevo proyecto</b>.</li>
-        <li>Borra lo que haya escrito y pega el código. <button class="btn small gold" onclick="copiarCodigo(this)">📋 Copiar el código</button></li>
-        <li>En la línea <code>const CLAVE = 'cambia-esta-clave';</code> cambia el texto por una clave tuya, sin quitar las comillas. Pulsa 💾 Guardar.</li>
-        <li>Arriba, elige la función <b>darPermisos</b> y pulsa <b>▶ Ejecutar</b>. Google pedirá permiso: <b>Revisar permisos</b> → elige el Gmail del sorteo → <b>Configuración avanzada</b> → <b>Ir a … (no seguro)</b> → <b>Permitir</b>. Sale ese aviso porque el script lo has creado tú y no lo ha revisado Google.</li>
-        <li><b>Implementar → Nueva implementación</b> → en el engranaje ⚙️ elige <b>Aplicación web</b>. Ejecutar como: <b>Yo</b>. Quién tiene acceso: <b>Cualquier usuario</b>. Pulsa <b>Implementar</b>.</li>
-        <li>Copia la <b>URL de la aplicación web</b> y pégala arriba junto con tu clave. Pulsa <b>Conectar</b> y después <b>Probar</b>.</li>
-      </ol>
-      <p class="note"><b>Al actualizar el código:</b> cuando haya uno nuevo, pulsa <b>🔄 Actualizar Google</b> aquí abajo. Solo si no te sale ese botón: pega el nuevo, vuelve a poner tu clave, guarda, ejecuta <b>darPermisos</b> y publica con <b>Implementar → Gestionar implementaciones → ✏️ → Nueva versión</b>. Así la dirección no cambia.</p>
-      <p class="note">Para usar la app en otro móvil (o que la use otra persona), basta con abrir la página y poner la misma dirección y clave. Verá los mismos sorteos.</p>
     </div>
     <div class="card">
       <b style="font-size:18px">🤖 Tareas automáticas</b>
